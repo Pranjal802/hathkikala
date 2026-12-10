@@ -9,6 +9,7 @@ import {
   ShoppingCart,
   Heart,
   User,
+  Package,
   PackageCheck,
   LogOut,
   ShieldCheck,
@@ -25,6 +26,7 @@ const NAV_LINKS = [
   { name: "Collections", path: "/collections" },
   { name: "About", path: "/about" },
   { name: "Contact", path: "/contact" },
+  { name: "My Orders", path: "/orders" },
 ];
 
 function BlockPrintRule() {
@@ -78,7 +80,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Router Nav Links with Animated Active Line Effect */}
-        <div className="hidden md:flex items-center gap-6 lg:gap-8">
+        <div className="hidden md:flex items-center gap-5 lg:gap-7 whitespace-nowrap">
           {NAV_LINKS.map((link) => (
             <NavLink
               key={link.name}
@@ -181,6 +183,14 @@ export default function Navbar() {
                 </Link>
 
                 <Link
+                  to="/orders"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="w-full px-4 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-rose-50 flex items-center gap-2"
+                >
+                  <Package className="w-4 h-4 text-[#C97C5D]" /> My Orders
+                </Link>
+
+                <Link
                   to="/wishlist"
                   onClick={() => setAccountMenuOpen(false)}
                   className="w-full px-4 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-rose-50 flex items-center gap-2"
@@ -270,20 +280,6 @@ export default function Navbar() {
             }
           >
             My Profile & Addresses
-          </NavLink>
-
-          <NavLink
-            to="/orders"
-            onClick={() => setIsOpen(false)}
-            className={({ isActive }) =>
-              `text-sm font-medium transition-all duration-200 px-3 py-2 rounded-xl ${
-                isActive
-                  ? "bg-rose-50/80 border-l-4 border-[#C97C5D] text-[#C97C5D] font-extrabold shadow-sm"
-                  : "text-[#5A5A5A] hover:bg-[#E8DDD0]/50"
-              }`
-            }
-          >
-            My Orders
           </NavLink>
         </div>
       </div>
