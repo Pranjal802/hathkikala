@@ -42,7 +42,10 @@ app.use(cors({
     origin: (origin, callback) => {
         if (!origin) return callback(null, true);
         const normalizedOrigin = origin.replace(/\/+$/, '');
-        if (allowedOrigins.includes(normalizedOrigin)) {
+        if (
+            allowedOrigins.includes(normalizedOrigin) ||
+            /^https:\/\/hathkikala[a-z0-9-]*\.vercel\.app$/i.test(normalizedOrigin)
+        ) {
             return callback(null, true);
         }
         return callback(null, false);

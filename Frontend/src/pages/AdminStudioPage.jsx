@@ -11,6 +11,7 @@ export default function AdminStudioPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -21,16 +22,21 @@ export default function AdminStudioPage() {
   const handleAdminLogin = async (e) => {
     e.preventDefault();
     setLoggingIn(true);
+    setLoginError('');
     try {
       const u = await login({ email, password });
       if (u?.role === 'admin') {
         showNotification('Welcome back Admin! Opening Admin Studio ✨');
         setAdminOpen(true);
       } else {
-        showNotification('This account does not have Admin privileges', 'error');
+        const msg = 'This account does not have Admin privileges';
+        setLoginError(msg);
+        showNotification(msg, 'error');
       }
     } catch (err) {
-      showNotification(err.message || 'Admin login failed', 'error');
+      const msg = err.message || 'Admin login failed';
+      setLoginError(msg);
+      showNotification(msg, 'error');
     } finally {
       setLoggingIn(false);
     }
@@ -155,6 +161,15 @@ export default function AdminStudioPage() {
           >
             {loggingIn ? 'Authenticating...' : 'Sign In to Admin Studio'}
           </button>
+
+          {loginError && (
+            <div
+              role="alert"
+              className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold px-3.5 py-2.5 rounded-xl text-center"
+            >
+              {loginError}
+            </div>
+          )}
         </form>
 
         <div className="bg-[#F5E6DA]/40 p-3 rounded-2xl text-center text-[11px] text-[#5C4033]/80 font-semibold flex items-center justify-center gap-2">

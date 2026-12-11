@@ -24,11 +24,12 @@ async function request(endpoint, options = {}) {
     delete defaultHeaders['Content-Type'];
   }
 
+  const { headers: customHeaders, ...restOptions } = options;
   const config = {
     method: options.method || 'GET',
-    headers: { ...defaultHeaders, ...options.headers },
     credentials: 'include', // Pass cookie session/token
-    ...options,
+    ...restOptions,
+    headers: { ...defaultHeaders, ...customHeaders },
   };
 
   const response = await fetch(`${BASE_URL}${endpoint}`, config);

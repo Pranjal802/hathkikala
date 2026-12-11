@@ -71,7 +71,10 @@ async function autoLinkGuestOrders(userId: any, email?: string, phone?: string) 
   }
 }
 
-const isProd = process.env.NODE_ENV === "production";
+const isProd =
+  process.env.NODE_ENV === "production" ||
+  Boolean(process.env.RAILWAY_ENVIRONMENT) ||
+  Boolean(process.env.RAILWAY_PUBLIC_DOMAIN);
 const cookieOptions = {
   httpOnly: true,
   secure: isProd,
@@ -350,17 +353,24 @@ export async function login(req: Request, res: Response) {
     throw new AppError("Invalid password", 400);
   }
 
-  if (!dbUser.isActive || dbUser.isAnonymized) {
+  if (dbUser.isActive === false || dbUser.isAnonymized) {
     throw new AppError("This account has been deactivated", 403);
   }
 
+  // Admin accounts are provisioned internally rather than self-registered,
+  // so legacy or seeded admin records must not be locked out by email verification.
   if (!dbUser.isEmailVerified) {
-    throw new AppError(
-      "Please verify your email address before logging in.",
-      403,
-      "EMAIL_NOT_VERIFIED",
-      { email: dbUser.email }
-    );
+    if (dbUser.role === 'admin') {
+      dbUser.isEmailVerified = true;
+      await dbUser.save();
+    } else {
+      throw new AppError(
+        "Please verify your email address before logging in.",
+        403,
+        "EMAIL_NOT_VERIFIED",
+        { email: dbUser.email }
+      );
+    }
   }
 
   const accessToken = jwt.sign(
@@ -375,12 +385,16 @@ export async function login(req: Request, res: Response) {
     .json({
       success: true,
       message: "Login successful",
-      data: { user: toUserResponse(dbUser) },
+      data: { user: toUserResponse(dbUser), token: accessToken },
     });
 }
 
 export async function logout(req: Request, res: Response) {
-  res.clearCookie("token", cookieOptions);
+  res.clearCookie("token", {
+    httpOnly: cookieOptions.httpOnly,
+    secure: cookieOptions.secure,
+    sameSite: cookieOptions.sameSite,
+  });
   return res.status(200).json({ success: true, message: "Logged out successfully" });
 }
 
@@ -471,7 +485,7 @@ export async function googleLogin(req: Request, res: Response) {
       console.error('Welcome email error:', err)
     );
   } else {
-    if (!dbUser.isActive || dbUser.isAnonymized) {
+    if (dbUser.isActive === false || dbUser.isAnonymized) {
       throw new AppError("This account has been deactivated", 403);
     }
     if (!dbUser.isEmailVerified) {
@@ -495,6 +509,6 @@ export async function googleLogin(req: Request, res: Response) {
     .json({
       success: true,
       message: "Google login successful! Welcome to Hath Ki Kala!",
-      data: { user: toUserResponse(dbUser) },
+      data: { user: toUserResponse(dbUser), token: accessToken },
     });
 }

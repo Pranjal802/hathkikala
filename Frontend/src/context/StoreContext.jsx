@@ -3,6 +3,25 @@ import { api } from '../services/api.js';
 
 const StoreContext = createContext(null);
 
+function saveAuthToken(token) {
+  if (typeof window === 'undefined' || !token) return;
+  try {
+    localStorage.setItem('token', token);
+  } catch {
+    // Ignore storage quota / private mode errors; cookie session remains fallback
+  }
+}
+
+function clearAuthToken() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [cart, setCart] = useState([]);
@@ -55,6 +74,9 @@ export function StoreProvider({ children }) {
       const accountRes = await api.getAccount().catch(() => null);
       if (accountRes?.success) {
         setUser(accountRes.data.user);
+        if (!accountRes.data.user) {
+          clearAuthToken();
+        }
         if (accountRes.data.cart?.items) {
           setCart(accountRes.data.cart.items);
         }
@@ -95,6 +117,9 @@ export function StoreProvider({ children }) {
 
     const res = await api.login({ emailOrPhone, password });
     if (res.success) {
+      if (res.data?.token) {
+        saveAuthToken(res.data.token);
+      }
       setUser(res.data.user);
       showNotification(`Welcome back, ${res.data.user.name || res.data.user.email}! 💕`);
       setLoginOpen(false);
@@ -111,6 +136,9 @@ export function StoreProvider({ children }) {
   const signup = async (userData) => {
     const res = await api.signup(userData);
     if (res.success && res.data?.user) {
+      if (res.data?.token) {
+        saveAuthToken(res.data.token);
+      }
       setUser(res.data.user);
       showNotification(`Welcome to Hath Ki Kala! 🌸`);
       setLoginOpen(false);
@@ -125,6 +153,9 @@ export function StoreProvider({ children }) {
   const googleLogin = useCallback(async (idToken) => {
     const res = await api.googleLogin(idToken);
     if (res.success && res.data?.user) {
+      if (res.data?.token) {
+        saveAuthToken(res.data.token);
+      }
       setUser(res.data.user);
       showNotification(`Logged in with Google as ${res.data.user.name || res.data.user.email}! 🌸`);
       setLoginOpen(false);
@@ -184,6 +215,7 @@ export function StoreProvider({ children }) {
 
   const logout = async () => {
     await api.logout().catch(() => {});
+    clearAuthToken();
     setUser(null);
     setCart([]);
     setUserOrders([]);
