@@ -1,6 +1,7 @@
 export interface AppsScriptEmailPayload {
   name: string;
   email: string;
+  code: string;
   verificationUrl: string;
 }
 
@@ -58,11 +59,11 @@ async function postToAppsScript(body: Record<string, unknown>): Promise<AppsScri
 
     if (!response.ok || !parsed.success) {
       const code = parsed.code || `APPS_SCRIPT_HTTP_${response.status}`;
-      console.error(`[AppsScriptEmail] Delivery failed (${code}): ${parsed.message || 'Unknown error'}`);
+      console.error(`[AppsScriptEmail] Action failed (${code}): ${parsed.message || 'Unknown error'}`);
       return {
         success: false,
         code,
-        message: parsed.message || 'Failed to send verification email.',
+        message: parsed.message || 'Failed to communicate with Google Apps Script.',
       };
     }
 
@@ -81,6 +82,7 @@ async function postToAppsScript(body: Record<string, unknown>): Promise<AppsScri
 export async function sendVerificationEmailViaAppsScript({
   name,
   email,
+  code,
   verificationUrl,
 }: AppsScriptEmailPayload): Promise<AppsScriptEmailResult> {
   const { frontendUrl } = getAppsScriptConfig();
@@ -88,10 +90,25 @@ export async function sendVerificationEmailViaAppsScript({
     action: 'send_verification',
     name,
     email,
+    code,
     verificationUrl,
     logoUrl: `${frontendUrl}/logo.png`,
     expiresInMinutes: 30,
     supportEmail: 'hathkikalashop@gmail.com',
+  });
+}
+
+export async function verifyCodeInAppsScript({
+  email,
+  code,
+}: {
+  email: string;
+  code: string;
+}): Promise<AppsScriptEmailResult> {
+  return postToAppsScript({
+    action: 'verify_code',
+    email,
+    code,
   });
 }
 
@@ -111,4 +128,3 @@ export async function logVerifiedUserToSheet({
     email,
   });
 }
-

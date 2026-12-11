@@ -359,34 +359,40 @@ export default function ProductsPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="space-y-3 pt-1">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-sans text-xl font-extrabold text-[#C97C5D]">
                               ₹{prod.discountPrice || prod.basePrice}
                             </span>
-                            {prod.discountPrice && (
+                            {prod.discountPrice && prod.discountPrice < prod.basePrice && (
                               <>
                                 <span className="font-sans text-xs text-gray-400 line-through">
                                   ₹{prod.basePrice}
                                 </span>
-                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200">
+                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200 whitespace-nowrap">
                                   {Math.round(((prod.basePrice - prod.discountPrice) / prod.basePrice) * 100)}% OFF
                                 </span>
                               </>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => addToCart(prod)}
+                              className="flex-1 bg-[#3E2C23] hover:bg-[#C97C5D] text-white px-3 py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap"
+                            >
+                              <ShoppingCart size={16} /> Add to Cart
+                            </button>
                             <button
                               onClick={() => setQuickViewProduct(prod)}
-                              className="bg-[#F5E6DA] hover:bg-[#C97C5D] text-[#3E2C23] hover:text-white p-2.5 rounded-xl transition shadow-sm flex items-center justify-center"
+                              className="bg-[#F5E6DA] hover:bg-[#C97C5D] text-[#3E2C23] hover:text-white p-2.5 rounded-xl transition shadow-sm flex items-center justify-center shrink-0"
                               title="Quick View"
                             >
                               <Eye size={16} />
                             </button>
                             <button
                               onClick={() => toggleWishlist(prod)}
-                              className={`p-2.5 rounded-xl border transition shadow-sm flex items-center justify-center ${
+                              className={`p-2.5 rounded-xl border transition shadow-sm flex items-center justify-center shrink-0 ${
                                 isWishlisted(prod.id)
                                   ? 'bg-rose-50 border-rose-200 text-rose-500 hover:bg-rose-100'
                                   : 'bg-[#F5E6DA] border-transparent text-gray-500 hover:text-rose-500 hover:bg-rose-50'
@@ -394,12 +400,6 @@ export default function ProductsPage() {
                               title={isWishlisted(prod.id) ? "Remove from Wishlist" : "Add to Wishlist"}
                             >
                               <Heart size={16} className={isWishlisted(prod.id) ? 'fill-rose-500 text-rose-500' : ''} />
-                            </button>
-                            <button
-                              onClick={() => addToCart(prod)}
-                              className="bg-[#3E2C23] hover:bg-[#C97C5D] text-white px-3 py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-1.5 text-xs font-bold"
-                            >
-                              <ShoppingCart size={16} /> Add
                             </button>
                           </div>
                         </div>
@@ -444,7 +444,7 @@ export default function ProductsPage() {
                             <span className="font-sans text-xs text-gray-400 line-through">
                               ₹{prod.basePrice}
                             </span>
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200">
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200 whitespace-nowrap">
                               {Math.round(((prod.basePrice - prod.discountPrice) / prod.basePrice) * 100)}% OFF
                             </span>
                           </>

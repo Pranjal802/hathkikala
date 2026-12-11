@@ -27,7 +27,9 @@ export default function LoginModal() {
   const [tab, setTab] = useState('login'); // 'login' | 'register' | 'verify-pending'
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [verificationNotice, setVerificationNotice] = useState('');
   const [emailSentOk, setEmailSentOk] = useState(true);
@@ -40,7 +42,6 @@ export default function LoginModal() {
     password: '',
   });
 
-  // Reset transient verification banners when modal closes
   useEffect(() => {
     if (!loginOpen) {
       setLoginUnverifiedPrompt(false);
@@ -119,15 +120,16 @@ export default function LoginModal() {
 
         if (res?.requiresVerification) {
           setUnverifiedEmail(res.email || form.email);
+          setVerificationCode('');
           setEmailSentOk(res.emailSent !== false);
           setVerificationNotice(
             res.message ||
-              'Your account has been created successfully! Please check your email to verify your account.'
+              'Your account has been created successfully! Please check your email for the 6-digit verification code.'
           );
           setTab('verify-pending');
           showNotification(
             res.message ||
-              'Your account has been created successfully! Please check your email to verify your account.',
+              'Your account has been created successfully! Please check your email for the 6-digit verification code.',
             res.emailSent === false ? 'error' : 'success'
           );
         }
@@ -141,6 +143,7 @@ export default function LoginModal() {
       } else if (err.code === 'EMAIL_EXISTS_UNVERIFIED') {
         const targetEmail = err.data?.email || form.email;
         setUnverifiedEmail(targetEmail);
+        setVerificationCode('');
         setEmailSentOk(true);
         setVerificationNotice(err.message);
         setTab('verify-pending');
@@ -150,6 +153,35 @@ export default function LoginModal() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyCode = async (e) => {
+    e.preventDefault();
+    const cleanCode = verificationCode.replace(/\D/g, '').trim();
+    if (cleanCode.length !== 6) {
+      showNotification('Please enter the 6-digit verification code.', 'error');
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      const res = await api.verifyEmail({ email: unverifiedEmail, code: cleanCode });
+      showNotification(res?.message || 'Email verified successfully! You can now sign in.');
+      setVerificationCode('');
+      setForm((prev) => ({ ...prev, email: unverifiedEmail }));
+      setLoginUnverifiedPrompt(false);
+      setTab('login');
+    } catch (err) {
+      if (err.code === 'ALREADY_VERIFIED') {
+        showNotification('Your email is already verified. Please sign in.', 'info');
+        setForm((prev) => ({ ...prev, email: unverifiedEmail }));
+        setTab('login');
+      } else {
+        showNotification(err.message || 'Invalid or expired verification code', 'error');
+      }
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -164,12 +196,13 @@ export default function LoginModal() {
     try {
       const res = await api.resendVerification(emailToSend);
       setEmailSentOk(true);
+      setVerificationCode('');
       setVerificationNotice(
-        res.message || `A new verification email has been sent to ${emailToSend}.`
+        res.message || `A new 6-digit verification code has been sent to ${emailToSend}.`
       );
-      showNotification(res.message || `Verification email sent to ${emailToSend}`);
+      showNotification(res.message || `Verification code sent to ${emailToSend}`);
     } catch (err) {
-      showNotification(err.message || 'Failed to resend verification email', 'error');
+      showNotification(err.message || 'Failed to resend verification code', 'error');
     } finally {
       setResending(false);
     }
@@ -214,7 +247,7 @@ export default function LoginModal() {
                   </div>
                   <h2 className="font-serif text-2xl font-bold text-white mb-1 flex items-center justify-center gap-2">
                     {tab === 'verify-pending' ? (
-                      <>Check Your Email</>
+                      <>Verify Your Email</>
                     ) : tab === 'login' ? (
                       <><Sparkles size={20} /> Welcome Back!</>
                     ) : (
@@ -223,7 +256,7 @@ export default function LoginModal() {
                   </h2>
                   <p className="font-sans text-xs text-white/90">
                     {tab === 'verify-pending'
-                      ? `Verification link sent to ${unverifiedEmail}`
+                      ? `Enter the 6-digit code sent to ${unverifiedEmail}`
                       : tab === 'login'
                       ? 'Sign in to access your cart & orders'
                       : 'Create your handmade account'}
@@ -231,7 +264,7 @@ export default function LoginModal() {
                 </div>
               </div>
 
-              {/* Tab switcher (Only shown for Login/Register modes) */}
+              {/* Tab switcher */}
               {tab !== 'verify-pending' && (
                 <div className="flex mx-6 mt-4 bg-[#F5E6DA] rounded-2xl p-1">
                   {[
@@ -258,63 +291,75 @@ export default function LoginModal() {
 
               {/* Form Views */}
               {tab === 'verify-pending' ? (
-                <div className="px-6 py-6 space-y-4 text-center">
+                <form className="px-6 py-6 space-y-4 text-center" onSubmit={handleVerifyCode}>
                   <div
-                    className={`p-4 rounded-2xl border text-left flex items-start gap-3 ${
+                    className={`p-3.5 rounded-2xl border text-left flex items-start gap-2.5 ${
                       emailSentOk
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                         : 'bg-amber-50 border-amber-200 text-amber-900'
                     }`}
                   >
                     {emailSentOk ? (
-                      <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                      <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0 mt-0.5" />
                     ) : (
-                      <AlertCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                      <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
                     )}
-                    <div className="text-xs leading-relaxed space-y-1">
-                      <p className="font-bold">
-                        {verificationNotice ||
-                          'Your account has been created successfully! Please check your email to verify your account.'}
-                      </p>
-                      <p className="opacity-80">
-                        Click the <strong>Verify Email</strong> button we sent to{' '}
-                        <span className="font-semibold">{unverifiedEmail}</span>. The link expires
-                        in 30 minutes.
-                      </p>
-                    </div>
+                    <p className="text-xs leading-relaxed font-semibold">
+                      {verificationNotice ||
+                        'Your account has been created successfully! Please check your email for the 6-digit verification code.'}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 text-left">
+                    <label className="block text-xs font-bold text-[#5C4033] uppercase tracking-wider text-center">
+                      Enter 6-Digit Verification Code
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={verificationCode}
+                      onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      required
+                      className="w-full bg-[#F5E6DA] text-center tracking-[0.45em] text-2xl font-mono font-bold py-3.5 rounded-2xl border-2 border-rose-200 text-[#3E2C23] focus:outline-none focus:border-[#C97C5D]"
+                    />
+                    <p className="text-[11px] text-center text-[#5C4033]/70">
+                      Code expires in 30 minutes.
+                    </p>
                   </div>
 
                   <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={resending}
-                    className="w-full bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] text-white py-3.5 rounded-2xl font-sans font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    type="submit"
+                    disabled={verifying || verificationCode.length < 6}
+                    className="w-full bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] text-white py-3.5 rounded-2xl font-sans font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-50"
                   >
-                    <RefreshCw size={15} className={resending ? 'animate-spin' : ''} />
-                    {resending ? 'Sending Verification Email...' : 'Resend Verification Email'}
+                    {verifying ? 'Verifying Code...' : 'Verify Email'}
                   </button>
 
-                  <div className="flex items-center justify-between text-xs pt-2">
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resending}
+                      className="text-[#C97C5D] font-bold hover:underline flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <RefreshCw size={13} className={resending ? 'animate-spin' : ''} />
+                      {resending ? 'Sending...' : 'Resend Code'}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
                         setTab('login');
                         setLoginUnverifiedPrompt(false);
                       }}
-                      className="text-[#C97C5D] font-bold hover:underline flex items-center gap-1"
+                      className="text-gray-500 hover:text-gray-700 flex items-center gap-1"
                     >
                       <ArrowLeft size={13} /> Back to Sign In
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setTab('register')}
-                      className="text-gray-500 hover:text-gray-700"
-                    >
-                      Use Different Email
-                    </button>
                   </div>
-                </div>
+                </form>
               ) : (
                 <div className="px-6 py-5 space-y-4">
                   {/* Google Login Section */}
@@ -342,20 +387,35 @@ export default function LoginModal() {
                             Please verify your email address before logging in.
                           </p>
                           <p className="text-amber-800/80 mt-0.5">
-                            Check your inbox ({unverifiedEmail}) for the verification link or
-                            request a fresh one below.
+                            Enter the 6-digit code sent to {unverifiedEmail} or request a new one.
                           </p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleResendVerification}
-                        disabled={resending}
-                        className="inline-flex items-center gap-1.5 text-[#C97C5D] font-bold hover:underline disabled:opacity-50"
-                      >
-                        <RefreshCw size={13} className={resending ? 'animate-spin' : ''} />
-                        {resending ? 'Sending...' : 'Resend Verification Email'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-4 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVerificationCode('');
+                            setEmailSentOk(true);
+                            setVerificationNotice(
+                              `Enter the 6-digit verification code sent to ${unverifiedEmail}.`
+                            );
+                            setTab('verify-pending');
+                          }}
+                          className="text-[#3E2C23] font-bold underline hover:text-[#C97C5D]"
+                        >
+                          Enter Verification Code
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResendVerification}
+                          disabled={resending}
+                          className="inline-flex items-center gap-1.5 text-[#C97C5D] font-bold hover:underline disabled:opacity-50"
+                        >
+                          <RefreshCw size={13} className={resending ? 'animate-spin' : ''} />
+                          {resending ? 'Sending...' : 'Resend Code'}
+                        </button>
+                      </div>
                     </div>
                   )}
 

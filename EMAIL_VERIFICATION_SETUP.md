@@ -8,12 +8,14 @@ This guide covers setting up Google Sheets, Google Apps Script (`hathkikalashop@
 
 1. Sign in to Google Drive / Google Sheets using **`hathkikalashop@gmail.com`**.
 2. Create a new Google Sheet named: **`Hathkikala User Registrations`**.
-3. In Row 1 of the first sheet (also named `Hathkikala User Registrations`, or the script will auto-create it), add these column headers:
+3. In Row 1 of the first sheet (also named `Hathkikala User Registrations`, or the script will auto-create/update it), add these column headers:
    - `A1`: `Name`
    - `B1`: `Email`
-   - `C1`: `Registration Date`
-   - `D1`: `Status`
-4. Keep MongoDB as the single source of truth for verification; Google Sheets is used only as an optional audit/signup log (`Pending` on signup, `Verified` after token confirmation).
+   - `C1`: `Verification Code`
+   - `D1`: `Expires At`
+   - `E1`: `Registration Date`
+   - `F1`: `Status`
+4. Keep MongoDB as the primary user store; Google Sheets stores the 6-digit verification code (`Pending` on signup, updated to `USED` and `Verified` once the user submits the code on the website).
 
 ---
 

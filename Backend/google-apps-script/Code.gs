@@ -1,5 +1,5 @@
 /**
- * Hathkikala – Email Verification & Optional Signup Logging (Google Apps Script)
+ * Hathkikala – 6-Digit Email Verification Code & Google Sheets Integration
  *
  * Account: hathkikalashop@gmail.com
  * Deploy as Web App:
@@ -14,7 +14,7 @@
 var SHEET_NAME = 'Hathkikala User Registrations';
 var SENDER_NAME = 'Hathkikala';
 var SUPPORT_EMAIL = 'hathkikalashop@gmail.com';
-var EMAIL_SUBJECT = 'Verify Your Email Address | Hathkikala';
+var EMAIL_SUBJECT = 'Your Verification Code | Hathkikala';
 
 function doPost(e) {
   try {
@@ -56,8 +56,13 @@ function doPost(e) {
       return handleSendVerification(payload, name, email);
     }
 
+    if (action === 'verify_code') {
+      var code = typeof payload.code === 'string' ? payload.code.replace(/\s+/g, '').trim() : '';
+      return handleVerifyCodeInSheet(email, code);
+    }
+
     if (action === 'mark_verified') {
-      logSignupStatus(name, email, 'Verified');
+      upsertRegistrationRow(name, email, 'USED', '', 'Verified');
       return jsonResponse({ success: true, message: 'Sheet status updated to Verified.' });
     }
 
@@ -72,12 +77,14 @@ function doPost(e) {
 }
 
 function handleSendVerification(payload, name, email) {
+  var code = typeof payload.code === 'string' ? payload.code.replace(/\s+/g, '').trim() : '';
   var verificationUrl = typeof payload.verificationUrl === 'string' ? payload.verificationUrl.trim() : '';
-  if (!isValidHttpUrl(verificationUrl)) {
+
+  if (!/^\d{6}$/.test(code) && !isValidHttpUrl(verificationUrl)) {
     return jsonResponse({
       success: false,
-      code: 'INVALID_VERIFICATION_URL',
-      message: 'A valid verificationUrl is required.'
+      code: 'INVALID_PAYLOAD',
+      message: 'A 6-digit verification code or valid verificationUrl is required.'
     });
   }
 
@@ -91,6 +98,7 @@ function handleSendVerification(payload, name, email) {
   }
 
   var expiresInMinutes = Number(payload.expiresInMinutes) || 30;
+  var expiresAtDate = new Date(Date.now() + expiresInMinutes * 60 * 1000);
   var logoUrl = typeof payload.logoUrl === 'string' && isValidHttpUrl(payload.logoUrl.trim())
     ? payload.logoUrl.trim()
     : '';
@@ -100,7 +108,8 @@ function handleSendVerification(payload, name, email) {
 
   var htmlBody = buildVerificationEmailHtml({
     name: name,
-    verificationUrl: verificationUrl,
+    code: code,
+    verificationUrl: isValidHttpUrl(verificationUrl) ? verificationUrl : '',
     expiresInMinutes: expiresInMinutes,
     logoUrl: logoUrl,
     supportEmail: supportEmail
@@ -110,18 +119,17 @@ function handleSendVerification(payload, name, email) {
     'Hello ' + name + ',',
     '',
     'Welcome to Hathkikala! Thank you for creating an account with us.',
-    'To activate your account and start shopping, please verify your email address by opening the link below:',
+    code ? ('Your 6-digit email verification code is: ' + code) : '',
+    isValidHttpUrl(verificationUrl) ? ('Enter this code on the website: ' + verificationUrl) : '',
     '',
-    verificationUrl,
-    '',
-    'This verification link will expire in ' + expiresInMinutes + ' minutes.',
+    'This verification code will expire in ' + expiresInMinutes + ' minutes.',
     '',
     'If you did not create a Hathkikala account, you can safely ignore this email.',
     'Need help? Contact us at ' + supportEmail,
     '',
     'Warm regards,',
     'Team Hathkikala'
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   try {
     GmailApp.sendEmail(email, EMAIL_SUBJECT, plainTextBody, {
@@ -139,16 +147,95 @@ function handleSendVerification(payload, name, email) {
     });
   }
 
-  // Optional Google Sheets signup logging (never blocks email delivery)
-  logSignupStatus(name, email, 'Pending');
+  // Store pending code & expiry in Google Sheets
+  upsertRegistrationRow(name, email, code || '-', expiresAtDate.toISOString(), 'Pending');
 
   return jsonResponse({
     success: true,
-    message: 'Verification email sent successfully.'
+    message: 'Verification email sent and logged to Google Sheets.'
   });
 }
 
-function logSignupStatus(name, email, status) {
+function handleVerifyCodeInSheet(email, code) {
+  if (!/^\d{6}$/.test(code)) {
+    return jsonResponse({
+      success: false,
+      code: 'INVALID_CODE',
+      message: 'Please enter a valid 6-digit verification code.'
+    });
+  }
+
+  var sheet = getOrCreateRegistrationSheet();
+  if (!sheet) {
+    // Sheet unavailable in standalone mode without SPREADSHEET_ID
+    return jsonResponse({ success: true, message: 'No bound sheet configured; skipping sheet check.' });
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    var data = sheet.getDataRange().getValues();
+    var targetRow = -1;
+
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][1] || '').trim().toLowerCase() === email) {
+        targetRow = i + 1;
+        break;
+      }
+    }
+
+    if (targetRow === -1) {
+      return jsonResponse({
+        success: false,
+        code: 'USER_NOT_FOUND',
+        message: 'No pending verification record found for this email.'
+      });
+    }
+
+    var rowCode = String(data[targetRow - 1][2] || '').trim();
+    var rowExpiresAtRaw = String(data[targetRow - 1][3] || '').trim();
+    var rowStatus = String(data[targetRow - 1][5] || '').trim();
+
+    if (rowStatus === 'Verified') {
+      return jsonResponse({
+        success: false,
+        code: 'ALREADY_VERIFIED',
+        message: 'Email is already verified.'
+      });
+    }
+
+    if (!rowCode || rowCode !== code) {
+      return jsonResponse({
+        success: false,
+        code: 'INVALID_CODE',
+        message: 'Invalid verification code.'
+      });
+    }
+
+    if (rowExpiresAtRaw) {
+      var expiresMs = new Date(rowExpiresAtRaw).getTime();
+      if (!isNaN(expiresMs) && expiresMs < Date.now()) {
+        return jsonResponse({
+          success: false,
+          code: 'CODE_EXPIRED',
+          message: 'Verification code has expired.'
+        });
+      }
+    }
+
+    sheet.getRange(targetRow, 3).setValue('USED');
+    sheet.getRange(targetRow, 6).setValue('Verified');
+
+    return jsonResponse({
+      success: true,
+      message: 'Verification code confirmed in Google Sheets.'
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function upsertRegistrationRow(name, email, code, expiresAtIso, status) {
   try {
     var sheet = getOrCreateRegistrationSheet();
     if (!sheet) return;
@@ -157,7 +244,11 @@ function logSignupStatus(name, email, status) {
     lock.waitLock(5000);
     try {
       var data = sheet.getDataRange().getValues();
-      var timestamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss');
+      var timestamp = Utilities.formatDate(
+        new Date(),
+        Session.getScriptTimeZone() || 'Asia/Kolkata',
+        'yyyy-MM-dd HH:mm:ss'
+      );
 
       var existingRowIndex = -1;
       for (var i = 1; i < data.length; i++) {
@@ -168,17 +259,20 @@ function logSignupStatus(name, email, status) {
       }
 
       if (existingRowIndex > 0) {
-        sheet.getRange(existingRowIndex, 1).setValue(safeCell(name));
-        sheet.getRange(existingRowIndex, 3).setValue(timestamp);
-        sheet.getRange(existingRowIndex, 4).setValue(status);
+        sheet.getRange(existingRowIndex, 1).setValue(name);
+        sheet.getRange(existingRowIndex, 3).setNumberFormat('@').setValue(String(code));
+        sheet.getRange(existingRowIndex, 4).setValue(expiresAtIso || '');
+        sheet.getRange(existingRowIndex, 5).setValue(timestamp);
+        sheet.getRange(existingRowIndex, 6).setValue(status);
       } else {
-        sheet.appendRow([safeCell(name), safeCell(email), timestamp, status]);
+        sheet.appendRow([name, email, String(code), expiresAtIso || '', timestamp, status]);
+        var newRow = sheet.getLastRow();
+        sheet.getRange(newRow, 3).setNumberFormat('@').setValue(String(code));
       }
     } finally {
       lock.releaseLock();
     }
   } catch (sheetErr) {
-    // Optional logging must not fail verification email flow
     Logger.log('Google Sheets logging skipped: ' + (sheetErr && sheetErr.message ? sheetErr.message : sheetErr));
   }
 }
@@ -196,19 +290,43 @@ function getOrCreateRegistrationSheet() {
     sheet = ss.insertSheet(SHEET_NAME);
   }
 
+  var headers = ['Name', 'Email', 'Verification Code', 'Expires At', 'Registration Date', 'Status'];
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Name', 'Email', 'Registration Date', 'Status']);
-    sheet.getRange(1, 1, 1, 4).setFontWeight('bold');
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  } else {
+    var currentHeaders = sheet.getRange(1, 1, 1, 6).getValues()[0];
+    if (String(currentHeaders[2] || '').trim() !== 'Verification Code') {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    }
   }
   return sheet;
 }
 
 function buildVerificationEmailHtml(params) {
   var safeName = escapeHtml(params.name);
-  var safeUrl = escapeHtml(params.verificationUrl);
+  var safeCode = escapeHtml(params.code);
+  var safeUrl = params.verificationUrl ? escapeHtml(params.verificationUrl) : '';
   var safeSupport = escapeHtml(params.supportEmail);
   var logoHtml = params.logoUrl
     ? '<img src="' + escapeHtml(params.logoUrl) + '" alt="Hathkikala Logo" width="56" height="56" style="display:block;margin:0 auto 12px auto;border-radius:14px;border:2px solid rgba(255,255,255,0.4);object-fit:cover;" />'
+    : '';
+
+  var codeBlock = safeCode
+    ? '<div style="text-align:center;margin:22px 0;">' +
+      '<p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#8A7A70;">Your 6-Digit Verification Code</p>' +
+      '<div style="display:inline-block;font-family:\'Courier New\',Courier,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#C97C5D;background-color:#FFF0EC;padding:14px 28px;border-radius:18px;border:2px dashed #C97C5D;">' +
+      safeCode +
+      '</div>' +
+      '</div>'
+    : '';
+
+  var buttonBlock = safeUrl
+    ? '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">' +
+      '<tr><td align="center" style="padding:4px 0 20px 0;">' +
+      '<a href="' + safeUrl + '" target="_blank" style="display:inline-block;padding:14px 30px;background-color:#C97C5D;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;border-radius:14px;">Enter Code on Hathkikala</a>' +
+      '</td></tr>' +
+      '</table>'
     : '';
 
   return (
@@ -235,19 +353,12 @@ function buildVerificationEmailHtml(params) {
     '<h2 style="margin:0 0 14px 0;font-size:22px;color:#3E2C23;">Verify Your Email Address</h2>' +
     '<p style="margin:0 0 14px 0;">Hello <strong>' + safeName + '</strong>,</p>' +
     '<p style="margin:0 0 14px 0;">Welcome to <strong>Hathkikala</strong>! We are delighted to have you join our community of handcrafted art lovers.</p>' +
-    '<p style="margin:0 0 22px 0;">To protect your account and activate your login, email verification is required. Please click the button below to verify your email address:</p>' +
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">' +
-    '<tr><td align="center" style="padding:8px 0 22px 0;">' +
-    '<a href="' + safeUrl + '" target="_blank" style="display:inline-block;padding:15px 34px;background-color:#C97C5D;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;border-radius:14px;">Verify Email</a>' +
-    '</td></tr>' +
-    '</table>' +
+    '<p style="margin:0 0 10px 0;">Please enter the 6-digit verification code below on the Hathkikala website to verify your email address and activate your account:</p>' +
+    codeBlock +
+    buttonBlock +
     '<div style="background-color:#FAF6F0;border:1px solid #EFE7DD;border-radius:14px;padding:14px 18px;margin-bottom:20px;font-size:13px;color:#5C4033;">' +
-    '<strong>Important:</strong> This verification link will expire in <strong>' + params.expiresInMinutes + ' minutes</strong> and can only be used once.' +
+    '<strong>Important:</strong> This verification code will expire in <strong>' + params.expiresInMinutes + ' minutes</strong> and can only be used once.' +
     '</div>' +
-    '<p style="margin:0 0 8px 0;font-size:13px;color:#5C4033;">If the button above does not work, copy and paste this link into your browser:</p>' +
-    '<p style="margin:0 0 20px 0;font-size:12px;word-break:break-all;">' +
-    '<a href="' + safeUrl + '" style="color:#C97C5D;text-decoration:underline;">' + safeUrl + '</a>' +
-    '</p>' +
     '<hr style="border:none;border-top:1px solid #EFE7DD;margin:22px 0;" />' +
     '<p style="margin:0 0 10px 0;font-size:12px;color:#7A6A60;">If you did not create an account on Hathkikala, please ignore this email—no further action is needed.</p>' +
     '<p style="margin:0;font-size:12px;color:#7A6A60;">Need assistance? Reach us at <a href="mailto:' + safeSupport + '" style="color:#C97C5D;text-decoration:none;font-weight:600;">' + safeSupport + '</a>.</p>' +
@@ -294,11 +405,6 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-// Stops user-entered text from being run as a formula in the sheet
-function safeCell(value) {
-  return /^[=+\-@]/.test(value) ? "'" + value : value;
 }
 
 function jsonResponse(obj) {

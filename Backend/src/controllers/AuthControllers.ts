@@ -13,24 +13,29 @@ import {
 } from "../services/emailService.js";
 import {
   sendVerificationEmailViaAppsScript,
+  verifyCodeInAppsScript,
   logVerifiedUserToSheet,
 } from "../services/appsScriptEmailService.js";
 
 const VERIFICATION_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+function hashVerificationCode(email: string, code: string): string {
+  return crypto.createHash('sha256').update(`${email.trim().toLowerCase()}:${code.trim()}`).digest('hex');
+}
+
 function hashVerificationToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-function generateVerificationToken() {
-  const rawToken = crypto.randomBytes(32).toString('hex');
-  const hashedToken = hashVerificationToken(rawToken);
-  return { rawToken, hashedToken };
+function generateVerificationCode(email: string) {
+  const code = crypto.randomInt(100000, 1000000).toString();
+  const hashedCode = hashVerificationCode(email, code);
+  return { code, hashedCode };
 }
 
-function buildVerificationUrl(rawToken: string): string {
+function buildVerificationPageUrl(email: string): string {
   const frontendUrl = (process.env.FRONTEND_URL || 'https://hathkikala-lwdc.vercel.app').replace(/\/+$/, '');
-  return `${frontendUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+  return `${frontendUrl}/verify-email?email=${encodeURIComponent(email)}`;
 }
 
 async function autoLinkGuestOrders(userId: any, email?: string, phone?: string) {
@@ -103,7 +108,7 @@ export async function signup(req: Request, res: Response) {
     );
   }
 
-  const { rawToken, hashedToken } = generateVerificationToken();
+  const { code, hashedCode } = generateVerificationCode(normalizedEmail);
   const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
   const passwordHash = await bcrypt.hash(password, parseInt(process.env.SALT_ROUNDS || "10", 10));
 
@@ -113,14 +118,15 @@ export async function signup(req: Request, res: Response) {
     ...(userPhone ? { phone: userPhone } : {}),
     password: passwordHash,
     isEmailVerified: false,
-    emailVerificationToken: hashedToken,
+    emailVerificationToken: hashedCode,
     emailVerificationExpires: expiresAt,
   });
 
-  const verificationUrl = buildVerificationUrl(rawToken);
+  const verificationUrl = buildVerificationPageUrl(newUser.email);
   const emailResult = await sendVerificationEmailViaAppsScript({
     name: newUser.name,
     email: newUser.email,
+    code,
     verificationUrl,
   });
 
@@ -130,22 +136,105 @@ export async function signup(req: Request, res: Response) {
     emailSent: emailResult.success,
     email: newUser.email,
     message: emailResult.success
-      ? "Your account has been created successfully! Please check your email to verify your account."
-      : "Your account has been created, but we couldn't send the verification email right now. Please try Resend Verification Email shortly.",
+      ? "Your account has been created successfully! Please check your email for the 6-digit verification code."
+      : "Your account has been created, but we couldn't send the verification email right now. Please try Resend Verification Code shortly.",
   });
 }
 
-// GET/POST /api/auth/verify-email - Verify email via single-use token
+// GET/POST /api/auth/verify-email - Verify email via 6-digit code (with Google Sheets) or legacy token
 export async function verifyEmail(req: Request, res: Response) {
+  const rawEmailInput = (req.body?.email ?? req.query?.email) as unknown;
+  const rawCodeInput = (req.body?.code ?? req.query?.code) as unknown;
   const rawTokenInput = (req.body?.token ?? req.query?.token) as unknown;
+
+  const email = typeof rawEmailInput === 'string' ? rawEmailInput.trim().toLowerCase() : '';
+  const code = typeof rawCodeInput === 'string' ? rawCodeInput.replace(/\s+/g, '').trim() : '';
   const rawToken = typeof rawTokenInput === 'string' ? rawTokenInput.trim() : '';
 
+  if (email && code) {
+    if (!/^\d{6}$/.test(code)) {
+      throw new AppError("Please enter a valid 6-digit verification code.", 400, "INVALID_CODE");
+    }
+
+    const user = await User.findOne({ email }).select(
+      "+emailVerificationToken +emailVerificationExpires +emailVerificationUsedToken"
+    );
+    if (!user) {
+      throw new AppError("No account found with this email address.", 404, "USER_NOT_FOUND");
+    }
+
+    const hashedCode = hashVerificationCode(email, code);
+
+    if (user.isEmailVerified || user.emailVerificationUsedToken === hashedCode) {
+      throw new AppError(
+        "Email is already verified. This verification code has already been used.",
+        400,
+        "ALREADY_VERIFIED"
+      );
+    }
+
+    if (!user.emailVerificationToken || user.emailVerificationToken !== hashedCode) {
+      throw new AppError(
+        "Invalid verification code. Please check the latest 6-digit code sent to your email.",
+        400,
+        "INVALID_CODE"
+      );
+    }
+
+    if (!user.emailVerificationExpires || user.emailVerificationExpires.getTime() < Date.now()) {
+      throw new AppError(
+        "Verification code expired. Please request a new verification code.",
+        400,
+        "CODE_EXPIRED"
+      );
+    }
+
+    // Verify & update status in Google Sheets via Google Apps Script
+    const sheetResult = await verifyCodeInAppsScript({ email: user.email, code });
+    if (!sheetResult.success) {
+      if (sheetResult.code === 'INVALID_CODE') {
+        throw new AppError(
+          "Invalid verification code in verification sheet. Please request a new code.",
+          400,
+          "INVALID_CODE"
+        );
+      }
+      if (sheetResult.code === 'CODE_EXPIRED') {
+        throw new AppError(
+          "Verification code expired. Please request a new verification code.",
+          400,
+          "CODE_EXPIRED"
+        );
+      }
+      if (sheetResult.code === 'UNSUPPORTED_ACTION') {
+        // Backward-compatible fallback if older Code.gs deployment is still active
+        logVerifiedUserToSheet({ name: user.name, email: user.email }).catch(() => {});
+      } else {
+        console.warn(`[AppsScriptVerify] Sheet sync note (${sheetResult.code}): ${sheetResult.message}`);
+      }
+    }
+
+    user.isEmailVerified = true;
+    user.set('emailVerificationUsedToken', hashedCode);
+    user.set('emailVerificationToken', undefined);
+    user.set('emailVerificationExpires', undefined);
+    await user.save();
+
+    await autoLinkGuestOrders(user._id, user.email, user.phone);
+
+    return res.status(200).json({
+      success: true,
+      message: "Email verified successfully!",
+      data: { user: toUserResponse(user) },
+    });
+  }
+
+  // Fallback token-based verification (if ?token= link is used)
   if (!rawToken) {
-    throw new AppError("Invalid verification link.", 400, "INVALID_TOKEN");
+    throw new AppError("Email and 6-digit verification code are required.", 400, "INVALID_CODE");
   }
 
   const hashedToken = hashVerificationToken(rawToken);
-
   const user = await User.findOne({ emailVerificationToken: hashedToken }).select(
     "+emailVerificationToken +emailVerificationExpires +emailVerificationUsedToken"
   );
@@ -196,7 +285,7 @@ export async function verifyEmail(req: Request, res: Response) {
   });
 }
 
-// POST /api/auth/resend-verification - Resend email verification link
+// POST /api/auth/resend-verification - Resend 6-digit verification code
 export async function resendVerification(req: Request, res: Response) {
   const email = (req.body.email as string).trim().toLowerCase();
 
@@ -215,16 +304,17 @@ export async function resendVerification(req: Request, res: Response) {
     );
   }
 
-  const { rawToken, hashedToken } = generateVerificationToken();
-  user.emailVerificationToken = hashedToken;
+  const { code, hashedCode } = generateVerificationCode(user.email);
+  user.emailVerificationToken = hashedCode;
   user.emailVerificationExpires = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
   user.set('emailVerificationUsedToken', undefined);
   await user.save();
 
-  const verificationUrl = buildVerificationUrl(rawToken);
+  const verificationUrl = buildVerificationPageUrl(user.email);
   const emailResult = await sendVerificationEmailViaAppsScript({
     name: user.name,
     email: user.email,
+    code,
     verificationUrl,
   });
 
@@ -238,7 +328,7 @@ export async function resendVerification(req: Request, res: Response) {
 
   return res.status(200).json({
     success: true,
-    message: `A new verification email has been sent to ${user.email}. Please check your inbox.`,
+    message: `A new 6-digit verification code has been sent to ${user.email}. Please check your inbox.`,
   });
 }
 

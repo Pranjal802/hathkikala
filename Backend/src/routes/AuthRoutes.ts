@@ -18,6 +18,7 @@ import {
 import {
   signupRateLimiter,
   resendVerificationRateLimiter,
+  verifyCodeRateLimiter,
 } from '../middleware/rateLimiter.js';
 
 const router = Router();
@@ -25,8 +26,8 @@ const router = Router();
 // Public routes
 router.post('/register', signupRateLimiter, validate(registerSchema), signup);
 router.post('/google', googleLogin);
-router.get('/verify-email', verifyEmail);
-router.post('/verify-email', validate(verifyEmailSchema), verifyEmail);
+router.get('/verify-email', verifyCodeRateLimiter, verifyEmail);
+router.post('/verify-email', verifyCodeRateLimiter, validate(verifyEmailSchema), verifyEmail);
 router.post('/resend-verification', resendVerificationRateLimiter, validate(resendVerificationSchema), resendVerification);
 router.post('/login', validate(loginSchema), login);
 router.post('/logout', logout);

@@ -10,9 +10,19 @@ export const registerSchema = z.object({
 
 export type RegisterDto = z.infer<typeof registerSchema>;
 
-export const verifyEmailSchema = z.object({
-  token: z.string().trim().min(1, { message: "Verification token is required" }),
-});
+export const verifyEmailSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email({ message: "Please provide a valid email address" }).optional(),
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, { message: "Please enter a valid 6-digit verification code" })
+      .optional(),
+    token: z.string().trim().min(1, { message: "Verification token is required" }).optional(),
+  })
+  .refine((data) => Boolean((data.email && data.code) || data.token), {
+    message: "Email and 6-digit verification code are required",
+  });
 
 export type VerifyEmailDto = z.infer<typeof verifyEmailSchema>;
 

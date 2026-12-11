@@ -51,7 +51,11 @@ export const api = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   signup: (userData) => request('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
   googleLogin: (idToken) => request('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
-  verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  verifyEmail: (payload) =>
+    request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify(typeof payload === 'string' ? { token: payload } : payload),
+    }),
   resendVerification: (email) => request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   getAccount: () => request('/account/me'),

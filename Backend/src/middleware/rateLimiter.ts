@@ -86,3 +86,13 @@ export const resendVerificationRateLimiter = createRateLimiter({
   },
 });
 
+export const verifyCodeRateLimiter = createRateLimiter({
+  windowMs: parseInt(process.env.RATE_LIMIT_VERIFY_WINDOW_MS || String(15 * 60 * 1000), 10),
+  maxRequests: parseInt(process.env.RATE_LIMIT_VERIFY_MAX || '10', 10),
+  message: 'Too many verification attempts. Please wait a few minutes and try again.',
+  keyGenerator: (req) => {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'no-email';
+    return `verify:${getClientIp(req)}:${rawEmail}`;
+  },
+});
+
