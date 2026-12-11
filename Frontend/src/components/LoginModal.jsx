@@ -1,18 +1,37 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Mail, Lock, User, Eye, EyeOff, Sparkles, Heart, ShieldCheck, RefreshCw } from 'lucide-react';
+import {
+  X,
+  Mail,
+  Lock,
+  User,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Heart,
+  ShieldCheck,
+  RefreshCw,
+  AlertCircle,
+  CheckCircle2,
+  ArrowLeft,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { api } from '../services/api';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '525544862520-i9nt4oigpkl7gmddbe1jimrb306jc541.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '525544862520-i9nt4oigpkl7gmddbe1jimrb306jc541.apps.googleusercontent.com';
 
 export default function LoginModal() {
-  const { loginOpen, setLoginOpen, login, signup, googleLogin, verifyOtp, showNotification } = useStore();
-  const [tab, setTab] = useState('login'); // 'login' | 'register' | 'verify-otp'
+  const { loginOpen, setLoginOpen, login, signup, googleLogin, showNotification } = useStore();
+  const [tab, setTab] = useState('login'); // 'login' | 'register' | 'verify-pending'
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
+  const [resending, setResending] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [verificationNotice, setVerificationNotice] = useState('');
+  const [emailSentOk, setEmailSentOk] = useState(true);
+  const [loginUnverifiedPrompt, setLoginUnverifiedPrompt] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -21,9 +40,16 @@ export default function LoginModal() {
     password: '',
   });
 
+  // Reset transient verification banners when modal closes
+  useEffect(() => {
+    if (!loginOpen) {
+      setLoginUnverifiedPrompt(false);
+    }
+  }, [loginOpen]);
+
   // Initialize Google Sign-In SDK
   useEffect(() => {
-    if (!loginOpen || tab === 'verify-otp') return;
+    if (!loginOpen || tab === 'verify-pending') return;
 
     const initGoogle = () => {
       if (window.google?.accounts?.id) {
@@ -78,6 +104,8 @@ export default function LoginModal() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setLoginUnverifiedPrompt(false);
+
     try {
       if (tab === 'login') {
         await login(form.email, form.password);
@@ -89,16 +117,33 @@ export default function LoginModal() {
           password: form.password,
         });
 
-        if (res?.requiresOtp) {
+        if (res?.requiresVerification) {
           setUnverifiedEmail(res.email || form.email);
-          setTab('verify-otp');
-          showNotification(res.message || 'OTP sent to your email!', 'info');
+          setEmailSentOk(res.emailSent !== false);
+          setVerificationNotice(
+            res.message ||
+              'Your account has been created successfully! Please check your email to verify your account.'
+          );
+          setTab('verify-pending');
+          showNotification(
+            res.message ||
+              'Your account has been created successfully! Please check your email to verify your account.',
+            res.emailSent === false ? 'error' : 'success'
+          );
         }
       }
     } catch (err) {
-      if (err.message && err.message.includes('unverified')) {
-        setUnverifiedEmail(form.email);
-        setTab('verify-otp');
+      if (err.code === 'EMAIL_NOT_VERIFIED') {
+        const targetEmail = err.data?.email || form.email;
+        setUnverifiedEmail(targetEmail);
+        setLoginUnverifiedPrompt(true);
+        showNotification('Please verify your email address before logging in.', 'error');
+      } else if (err.code === 'EMAIL_EXISTS_UNVERIFIED') {
+        const targetEmail = err.data?.email || form.email;
+        setUnverifiedEmail(targetEmail);
+        setEmailSentOk(true);
+        setVerificationNotice(err.message);
+        setTab('verify-pending');
         showNotification(err.message, 'info');
       } else {
         showNotification(err.message || 'Authentication failed', 'error');
@@ -108,32 +153,25 @@ export default function LoginModal() {
     }
   };
 
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    if (!otpCode || otpCode.length < 6) {
-      showNotification('Please enter a valid 6-digit OTP code', 'error');
+  const handleResendVerification = async () => {
+    const emailToSend = (unverifiedEmail || form.email || '').trim();
+    if (!emailToSend) {
+      showNotification('Please enter your email address first.', 'error');
       return;
     }
 
-    setLoading(true);
+    setResending(true);
     try {
-      await verifyOtp(unverifiedEmail, otpCode);
+      const res = await api.resendVerification(emailToSend);
+      setEmailSentOk(true);
+      setVerificationNotice(
+        res.message || `A new verification email has been sent to ${emailToSend}.`
+      );
+      showNotification(res.message || `Verification email sent to ${emailToSend}`);
     } catch (err) {
-      showNotification(err.message || 'OTP Verification failed', 'error');
+      showNotification(err.message || 'Failed to resend verification email', 'error');
     } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendOtp = async () => {
-    setLoading(true);
-    try {
-      const res = await api.resendOtp(unverifiedEmail);
-      showNotification(res.message || `A new OTP has been sent to ${unverifiedEmail}`);
-    } catch (err) {
-      showNotification(err.message || 'Failed to resend OTP', 'error');
-    } finally {
-      setLoading(false);
+      setResending(false);
     }
   };
 
@@ -168,15 +206,15 @@ export default function LoginModal() {
                 </button>
                 <div className="relative">
                   <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-2">
-                    {tab === 'verify-otp' ? (
+                    {tab === 'verify-pending' ? (
                       <ShieldCheck size={24} className="text-white" />
                     ) : (
                       <Sparkles size={22} className="text-white" />
                     )}
                   </div>
                   <h2 className="font-serif text-2xl font-bold text-white mb-1 flex items-center justify-center gap-2">
-                    {tab === 'verify-otp' ? (
-                      <>Verify Email OTP ✉️</>
+                    {tab === 'verify-pending' ? (
+                      <>Check Your Email</>
                     ) : tab === 'login' ? (
                       <><Sparkles size={20} /> Welcome Back!</>
                     ) : (
@@ -184,8 +222,8 @@ export default function LoginModal() {
                     )}
                   </h2>
                   <p className="font-sans text-xs text-white/90">
-                    {tab === 'verify-otp'
-                      ? `Code sent to ${unverifiedEmail}`
+                    {tab === 'verify-pending'
+                      ? `Verification link sent to ${unverifiedEmail}`
                       : tab === 'login'
                       ? 'Sign in to access your cart & orders'
                       : 'Create your handmade account'}
@@ -194,12 +232,18 @@ export default function LoginModal() {
               </div>
 
               {/* Tab switcher (Only shown for Login/Register modes) */}
-              {tab !== 'verify-otp' && (
+              {tab !== 'verify-pending' && (
                 <div className="flex mx-6 mt-4 bg-[#F5E6DA] rounded-2xl p-1">
-                  {[['login', 'Sign In'], ['register', 'Register']].map(([val, label]) => (
+                  {[
+                    ['login', 'Sign In'],
+                    ['register', 'Register'],
+                  ].map(([val, label]) => (
                     <button
                       key={val}
-                      onClick={() => setTab(val)}
+                      onClick={() => {
+                        setTab(val);
+                        setLoginUnverifiedPrompt(false);
+                      }}
                       className={`flex-1 py-2 rounded-xl font-sans text-xs font-bold transition-all duration-300 ${
                         tab === val
                           ? 'bg-white text-[#C97C5D] shadow-sm'
@@ -213,39 +257,53 @@ export default function LoginModal() {
               )}
 
               {/* Form Views */}
-              {tab === 'verify-otp' ? (
-                <form className="px-6 py-6 space-y-4 text-center" onSubmit={handleVerifyOtp}>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                      Enter 6-Digit OTP Code
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      placeholder="e.g. 849201"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                      required
-                      className="w-full bg-[#F5E6DA] text-center tracking-widest text-2xl font-mono py-3.5 rounded-2xl border-2 border-rose-200 text-[#3E2C23] focus:outline-none focus:border-[#C97C5D]"
-                    />
+              {tab === 'verify-pending' ? (
+                <div className="px-6 py-6 space-y-4 text-center">
+                  <div
+                    className={`p-4 rounded-2xl border text-left flex items-start gap-3 ${
+                      emailSentOk
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50 border-amber-200 text-amber-900'
+                    }`}
+                  >
+                    {emailSentOk ? (
+                      <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                    )}
+                    <div className="text-xs leading-relaxed space-y-1">
+                      <p className="font-bold">
+                        {verificationNotice ||
+                          'Your account has been created successfully! Please check your email to verify your account.'}
+                      </p>
+                      <p className="opacity-80">
+                        Click the <strong>Verify Email</strong> button we sent to{' '}
+                        <span className="font-semibold">{unverifiedEmail}</span>. The link expires
+                        in 30 minutes.
+                      </p>
+                    </div>
                   </div>
 
                   <button
-                    type="submit"
-                    disabled={loading || otpCode.length < 6}
-                    className="w-full bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] text-white py-3.5 rounded-2xl font-sans font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-50"
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending}
+                    className="w-full bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] text-white py-3.5 rounded-2xl font-sans font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    {loading ? 'Verifying OTP...' : 'Verify Email & Complete Login'}
+                    <RefreshCw size={15} className={resending ? 'animate-spin' : ''} />
+                    {resending ? 'Sending Verification Email...' : 'Resend Verification Email'}
                   </button>
 
                   <div className="flex items-center justify-between text-xs pt-2">
                     <button
                       type="button"
-                      onClick={handleResendOtp}
-                      disabled={loading}
+                      onClick={() => {
+                        setTab('login');
+                        setLoginUnverifiedPrompt(false);
+                      }}
                       className="text-[#C97C5D] font-bold hover:underline flex items-center gap-1"
                     >
-                      <RefreshCw size={13} /> Resend OTP
+                      <ArrowLeft size={13} /> Back to Sign In
                     </button>
 
                     <button
@@ -253,27 +311,62 @@ export default function LoginModal() {
                       onClick={() => setTab('register')}
                       className="text-gray-500 hover:text-gray-700"
                     >
-                      Change Email
+                      Use Different Email
                     </button>
                   </div>
-                </form>
+                </div>
               ) : (
                 <div className="px-6 py-5 space-y-4">
-                  
                   {/* Google Login Section */}
                   <div className="flex flex-col items-center space-y-2 pb-1 border-b border-rose-100">
-                    <div id="google-signin-container" className="flex justify-center w-full min-h-[44px]"></div>
+                    <div
+                      id="google-signin-container"
+                      className="flex justify-center w-full min-h-[44px]"
+                    ></div>
                     <div className="relative w-full text-center my-2">
-                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200"></div></div>
-                      <span className="relative bg-[#FFF8F2] px-3 text-[11px] font-bold text-gray-400 uppercase">or continue with email</span>
+                      <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-gray-200"></div>
+                      </div>
+                      <span className="relative bg-[#FFF8F2] px-3 text-[11px] font-bold text-gray-400 uppercase">
+                        or continue with email
+                      </span>
                     </div>
                   </div>
+
+                  {tab === 'login' && loginUnverifiedPrompt && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold">
+                            Please verify your email address before logging in.
+                          </p>
+                          <p className="text-amber-800/80 mt-0.5">
+                            Check your inbox ({unverifiedEmail}) for the verification link or
+                            request a fresh one below.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={resending}
+                        className="inline-flex items-center gap-1.5 text-[#C97C5D] font-bold hover:underline disabled:opacity-50"
+                      >
+                        <RefreshCw size={13} className={resending ? 'animate-spin' : ''} />
+                        {resending ? 'Sending...' : 'Resend Verification Email'}
+                      </button>
+                    </div>
+                  )}
 
                   <form className="space-y-3" onSubmit={handleSubmit}>
                     {tab === 'register' && (
                       <>
                         <div className="relative">
-                          <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]" />
+                          <User
+                            size={16}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]"
+                          />
                           <input
                             type="text"
                             placeholder="Full Name"
@@ -285,7 +378,10 @@ export default function LoginModal() {
                         </div>
 
                         <div className="relative">
-                          <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]" />
+                          <User
+                            size={16}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]"
+                          />
                           <input
                             type="tel"
                             placeholder="Phone Number"
@@ -299,7 +395,10 @@ export default function LoginModal() {
                     )}
 
                     <div className="relative">
-                      <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]" />
+                      <Mail
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]"
+                      />
                       <input
                         type="email"
                         placeholder="Email address"
@@ -311,13 +410,17 @@ export default function LoginModal() {
                     </div>
 
                     <div className="relative">
-                      <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]" />
+                      <Lock
+                        size={16}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D8A7B1]"
+                      />
                       <input
                         type={showPass ? 'text' : 'password'}
                         placeholder="Password"
                         value={form.password}
                         onChange={(e) => setForm({ ...form, password: e.target.value })}
                         required
+                        minLength={tab === 'register' ? 6 : undefined}
                         className="w-full bg-[#F5E6DA] pl-11 pr-11 py-3 rounded-2xl font-sans text-sm text-[#3E2C23] placeholder-[#5C4033]/40 focus:outline-none focus:ring-2 focus:ring-[#D8A7B1]"
                       />
                       <button
@@ -334,7 +437,13 @@ export default function LoginModal() {
                       disabled={loading}
                       className="w-full bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] text-white py-3.5 rounded-2xl font-sans font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-50 mt-2"
                     >
-                      {loading ? 'Authenticating...' : tab === 'login' ? 'Sign In' : 'Create Account & Get OTP'}
+                      {loading
+                        ? tab === 'login'
+                          ? 'Signing In...'
+                          : 'Creating Account...'
+                        : tab === 'login'
+                        ? 'Sign In'
+                        : 'Create Account'}
                     </button>
                   </form>
                 </div>

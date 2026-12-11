@@ -10,7 +10,11 @@ export const errorHandler = (
   console.error(err);
 
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({ message: err.message });
+    return res.status(err.statusCode).json({
+      message: err.message,
+      ...(err.code ? { code: err.code } : {}),
+      ...(err.meta ? err.meta : {}),
+    });
   }
 
   // Handle Mongo duplicate key error

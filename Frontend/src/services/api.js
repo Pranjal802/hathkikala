@@ -36,7 +36,11 @@ async function request(endpoint, options = {}) {
 
   if (!response.ok) {
     const errorMsg = data?.message || data?.error || 'An unexpected error occurred';
-    throw new Error(errorMsg);
+    const err = new Error(errorMsg);
+    err.status = response.status;
+    err.code = data?.code;
+    err.data = data;
+    throw err;
   }
 
   return data;
@@ -47,8 +51,8 @@ export const api = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   signup: (userData) => request('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
   googleLogin: (idToken) => request('/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) }),
-  verifyOtp: (email, otp) => request('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp }) }),
-  resendOtp: (email) => request('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email }) }),
+  verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: (email) => request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   getAccount: () => request('/account/me'),
   updateProfile: (profileData) =>

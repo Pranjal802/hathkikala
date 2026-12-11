@@ -1,15 +1,33 @@
 import { Router } from 'express';
-import { signup, login, logout, verifyOtp, resendOtp, forgotPassword, googleLogin } from '../controllers/AuthControllers.js';
+import {
+  signup,
+  login,
+  logout,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  googleLogin,
+} from '../controllers/AuthControllers.js';
 import { validate } from '../middleware/validate.js';
-import { registerSchema, loginSchema } from '../dtos/AuthDtos.js';
+import {
+  registerSchema,
+  loginSchema,
+  verifyEmailSchema,
+  resendVerificationSchema,
+} from '../dtos/AuthDtos.js';
+import {
+  signupRateLimiter,
+  resendVerificationRateLimiter,
+} from '../middleware/rateLimiter.js';
 
 const router = Router();
 
 // Public routes
-router.post('/register', validate(registerSchema), signup);
+router.post('/register', signupRateLimiter, validate(registerSchema), signup);
 router.post('/google', googleLogin);
-router.post('/verify-otp', verifyOtp);
-router.post('/resend-otp', resendOtp);
+router.get('/verify-email', verifyEmail);
+router.post('/verify-email', validate(verifyEmailSchema), verifyEmail);
+router.post('/resend-verification', resendVerificationRateLimiter, validate(resendVerificationSchema), resendVerification);
 router.post('/login', validate(loginSchema), login);
 router.post('/logout', logout);
 router.post('/forgot-password', forgotPassword);

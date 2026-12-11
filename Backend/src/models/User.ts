@@ -43,7 +43,7 @@ export interface IUser {
   // username: string;
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
   password: string;
   profilePhoto?: string;
 
@@ -52,6 +52,7 @@ export interface IUser {
   isEmailVerified: boolean;
   emailVerificationToken?: string;
   emailVerificationExpires?: Date;
+  emailVerificationUsedToken?: string;
 
   isPhoneVerified: boolean;
   passwordResetToken?: string;
@@ -73,7 +74,7 @@ const userSchema = new Schema<IUser>({
   // username: { type: String, required: true, unique: true },
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  phone: { type: String, required: true, unique: true, trim: true },
+  phone: { type: String, required: false, unique: true, sparse: true, trim: true },
   password: { type: String, required: true }, // store bcrypt hash, never plain text
   profilePhoto: { type: String },
 
@@ -82,6 +83,7 @@ const userSchema = new Schema<IUser>({
   isEmailVerified: { type: Boolean, default: false },
   emailVerificationToken: { type: String, select: false },
   emailVerificationExpires: { type: Date, select: false },
+  emailVerificationUsedToken: { type: String, select: false },
 
   isPhoneVerified: { type: Boolean, default: false },
   passwordResetToken: { type: String, select: false },
@@ -110,6 +112,7 @@ userSchema.set('toJSON', {
     delete ret.password;
     delete ret.refreshTokens;
     delete ret.emailVerificationToken;
+    delete ret.emailVerificationUsedToken;
     delete ret.passwordResetToken;
     return ret;
   },

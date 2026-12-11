@@ -6,8 +6,9 @@ export function toUserResponse(user: UserDocument): UserResponseDto {
         id: user._id.toString(),
         name: user.name,
         email: user.email,
-        phone: user.phone,
+        phone: user.phone || '',
         role: user.role || 'customer',
+        isEmailVerified: Boolean(user.isEmailVerified),
         addresses: (user.addresses || []).map((a: any) => ({
             id: a._id ? a._id.toString() : undefined,
             label: a.label || 'Home',

@@ -23,6 +23,7 @@ import ProfilePage from './pages/ProfilePage.jsx';
 import AdminStudioPage from './pages/AdminStudioPage.jsx';
 import GuestOrderTrackingPage from './pages/GuestOrderTrackingPage.jsx';
 import WishlistPage from './pages/WishlistPage.jsx';
+import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 
 function App() {
   const location = useLocation();
@@ -52,6 +53,7 @@ function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/track-order" element={<GuestOrderTrackingPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/admin" element={<AdminStudioPage />} />
         </Routes>
       </main>

@@ -118,14 +118,8 @@ export function StoreProvider({ children }) {
     return res;
   };
 
-  const verifyOtp = async (email, otp) => {
-    const res = await api.verifyOtp(email, otp);
-    if (res.success && res.data?.user) {
-      setUser(res.data.user);
-      showNotification(`Email Verified Successfully! 🌸 Welcome to Hath Ki Kala!`);
-      setLoginOpen(false);
-    }
-    return res;
+  const verifyEmail = async (token) => {
+    return api.verifyEmail(token);
   };
 
   const googleLogin = async (idToken) => {
@@ -369,7 +363,7 @@ export function StoreProvider({ children }) {
         userOrders, setUserOrders, fetchMyOrders,
 
         showNotification,
-        login, signup, googleLogin, verifyOtp, logout,
+        login, signup, googleLogin, verifyEmail, logout,
         updateProfile, addAddress, updateAddress, deleteAddress, setDefaultAddress,
         addToCart, updateCartQty, removeFromCart,
         toggleWishlist, isWishlisted,

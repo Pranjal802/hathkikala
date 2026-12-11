@@ -33,10 +33,12 @@ async function seed() {
       phone: '9999999999',
       password: adminPasswordHash,
       role: 'admin',
+      isEmailVerified: true,
     });
     console.log('Created Admin account: admin@hathkikala.com / admin123');
   } else {
     admin.role = 'admin';
+    admin.isEmailVerified = true;
     await admin.save();
     console.log('Updated Admin account role to admin.');
   }
@@ -51,6 +53,7 @@ async function seed() {
       phone: '9876543210',
       password: customerPasswordHash,
       role: 'customer',
+      isEmailVerified: true,
       addresses: [
         {
           fullName: 'Aanya Sharma',

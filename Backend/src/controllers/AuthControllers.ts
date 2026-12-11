@@ -9,9 +9,29 @@ import type { RegisterDto, LoginDto } from "../dtos/AuthDtos.js";
 import { toUserResponse } from "../utils/toUserResponse.js";
 import {
   sendWelcomeEmail,
-  sendVerificationEmail,
   sendPasswordResetEmail,
 } from "../services/emailService.js";
+import {
+  sendVerificationEmailViaAppsScript,
+  logVerifiedUserToSheet,
+} from "../services/appsScriptEmailService.js";
+
+const VERIFICATION_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+function hashVerificationToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+function generateVerificationToken() {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const hashedToken = hashVerificationToken(rawToken);
+  return { rawToken, hashedToken };
+}
+
+function buildVerificationUrl(rawToken: string): string {
+  const frontendUrl = (process.env.FRONTEND_URL || 'https://hathkikala-lwdc.vercel.app').replace(/\/+$/, '');
+  return `${frontendUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+}
 
 async function autoLinkGuestOrders(userId: any, email?: string, phone?: string) {
   try {
@@ -53,167 +73,183 @@ const cookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms — keep in sync with JWT_EXPIRES_IN
 };
 
-// POST /api/auth/register - Sign up user & send verification OTP email
+// POST /api/auth/register - Sign up user & send email verification link
 export async function signup(req: Request, res: Response) {
   const { name, username, email, phone, password } = req.body as RegisterDto;
-  const displayName = (name ?? username ?? email.split('@')[0]) as string;
+  const normalizedEmail = email.trim().toLowerCase();
+  const displayName = (name?.trim() || username?.trim() || normalizedEmail.split('@')[0] || 'Customer') as string;
+  const userPhone = phone?.trim() ? phone.trim() : undefined;
 
-  const userPhone = phone || '9876543210';
-  const existingUser = (await User.findOne({
-    $or: [{ email }, { phone: userPhone }],
-  })) as any;
-
-  if (existingUser) {
-    if (!existingUser.isEmailVerified) {
-      // User registered previously but hasn't verified email yet — generate fresh OTP
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
-      console.log(`\n🔑 [DEV OTP CODE FOR ${existingUser.email}]: ${otp}\n`);
-      existingUser.emailVerificationToken = otp;
-      existingUser.emailVerificationExpires = new Date(Date.now() + 15 * 60 * 1000);
-      await existingUser.save();
-
-      sendVerificationEmail(existingUser.email, existingUser.name, otp).catch((err) =>
-        console.error('Verification email error:', err)
-      );
-
-      return res.status(200).json({
-        success: true,
-        requiresOtp: true,
-        email: existingUser.email,
-        message: "Account already exists but email is unverified. A new OTP has been sent to your email!",
-      });
-    }
-
-    throw new AppError("An account with this email or phone number already exists. Please log in instead.", 409);
+  const duplicateConditions: Record<string, unknown>[] = [{ email: normalizedEmail }];
+  if (userPhone) {
+    duplicateConditions.push({ phone: userPhone });
   }
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  console.log(`\n🔑 [DEV OTP CODE FOR ${email}]: ${otp}\n`);
+  const existingUser = await User.findOne({ $or: duplicateConditions });
+  if (existingUser) {
+    if (!existingUser.isEmailVerified && existingUser.email === normalizedEmail) {
+      throw new AppError(
+        "An account with this email already exists and is awaiting verification. Please check your email or resend the verification link.",
+        409,
+        "EMAIL_EXISTS_UNVERIFIED",
+        { email: existingUser.email }
+      );
+    }
 
-  const newUser = (await User.create({
+    throw new AppError(
+      "An account with this email or phone number already exists. Please log in instead.",
+      409,
+      "DUPLICATE_ACCOUNT"
+    );
+  }
+
+  const { rawToken, hashedToken } = generateVerificationToken();
+  const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
+  const passwordHash = await bcrypt.hash(password, parseInt(process.env.SALT_ROUNDS || "10", 10));
+
+  const newUser = await User.create({
     name: displayName,
-    email,
-    phone: userPhone,
-    password: await bcrypt.hash(password, parseInt(process.env.SALT_ROUNDS || "10", 10)),
+    email: normalizedEmail,
+    ...(userPhone ? { phone: userPhone } : {}),
+    password: passwordHash,
     isEmailVerified: false,
-    emailVerificationToken: otp,
-    emailVerificationExpires: new Date(Date.now() + 15 * 60 * 1000),
-  })) as any;
+    emailVerificationToken: hashedToken,
+    emailVerificationExpires: expiresAt,
+  });
 
-  // Send Verification Email
-  sendVerificationEmail(newUser.email, newUser.name, otp).catch((err) =>
-    console.error('Verification email error:', err)
-  );
+  const verificationUrl = buildVerificationUrl(rawToken);
+  const emailResult = await sendVerificationEmailViaAppsScript({
+    name: newUser.name,
+    email: newUser.email,
+    verificationUrl,
+  });
 
   return res.status(201).json({
     success: true,
-    requiresOtp: true,
+    requiresVerification: true,
+    emailSent: emailResult.success,
     email: newUser.email,
-    message: "Registration successful! Please enter the 6-digit OTP sent to your email.",
+    message: emailResult.success
+      ? "Your account has been created successfully! Please check your email to verify your account."
+      : "Your account has been created, but we couldn't send the verification email right now. Please try Resend Verification Email shortly.",
   });
 }
 
-// POST /api/auth/verify-otp - Verify Email OTP
-export async function verifyOtp(req: Request, res: Response) {
-  const { email, otp } = req.body;
-  if (!email || !otp) {
-    throw new AppError("Email and OTP are required", 400);
+// GET/POST /api/auth/verify-email - Verify email via single-use token
+export async function verifyEmail(req: Request, res: Response) {
+  const rawTokenInput = (req.body?.token ?? req.query?.token) as unknown;
+  const rawToken = typeof rawTokenInput === 'string' ? rawTokenInput.trim() : '';
+
+  if (!rawToken) {
+    throw new AppError("Invalid verification link.", 400, "INVALID_TOKEN");
   }
 
-  const user = await User.findOne({ email }).select("+emailVerificationToken +emailVerificationExpires");
+  const hashedToken = hashVerificationToken(rawToken);
+
+  const user = await User.findOne({ emailVerificationToken: hashedToken }).select(
+    "+emailVerificationToken +emailVerificationExpires +emailVerificationUsedToken"
+  );
+
   if (!user) {
-    throw new AppError("User not found", 404);
+    const usedUser = await User.findOne({ emailVerificationUsedToken: hashedToken }).select(
+      "+emailVerificationUsedToken"
+    );
+    if (usedUser) {
+      throw new AppError(
+        "Email is already verified. This verification link has already been used.",
+        400,
+        "ALREADY_VERIFIED"
+      );
+    }
+
+    throw new AppError("Invalid verification link.", 400, "INVALID_TOKEN");
   }
 
   if (user.isEmailVerified) {
-    // Already verified — issue token directly
-    const accessToken = jwt.sign(
-      { userId: user._id, email: user.email },
-      process.env.JWT_SECRET as string,
-      { expiresIn: process.env.JWT_EXPIRES_IN || "7d" } as jwt.SignOptions
+    throw new AppError("Email is already verified.", 400, "ALREADY_VERIFIED");
+  }
+
+  if (!user.emailVerificationExpires || user.emailVerificationExpires.getTime() < Date.now()) {
+    throw new AppError(
+      "Verification link expired. Please request a new verification email.",
+      400,
+      "TOKEN_EXPIRED"
     );
-
-    return res
-      .status(200)
-      .cookie("token", accessToken, cookieOptions)
-      .json({
-        success: true,
-        message: "Email is already verified!",
-        data: { user: toUserResponse(user) },
-      });
-  }
-
-  const cleanOtp = otp ? otp.toString().replace(/\s+/g, '').trim() : '';
-  const expectedOtp = user.emailVerificationToken ? user.emailVerificationToken.toString().trim() : '';
-
-  if (!expectedOtp || expectedOtp !== cleanOtp) {
-    throw new AppError("Invalid OTP code. Please enter the latest 6-digit OTP code sent to your email.", 400);
-  }
-
-  if (user.emailVerificationExpires && user.emailVerificationExpires.getTime() < Date.now()) {
-    throw new AppError("OTP has expired. Please click 'Resend OTP' to receive a new code.", 400);
   }
 
   user.isEmailVerified = true;
+  user.set('emailVerificationUsedToken', hashedToken);
   user.set('emailVerificationToken', undefined);
   user.set('emailVerificationExpires', undefined);
   await user.save();
 
-  // Auto-link past guest orders matching user's email or phone
   await autoLinkGuestOrders(user._id, user.email, user.phone);
 
-  // Send Welcome Email upon successful verification
-  sendWelcomeEmail(user.email, user.name).catch((err) =>
-    console.error('Welcome email error:', err)
-  );
-
-  const accessToken = jwt.sign(
-    { userId: user._id, email: user.email },
-    process.env.JWT_SECRET as string,
-    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" } as jwt.SignOptions
-  );
-
-  return res
-    .status(200)
-    .cookie("token", accessToken, cookieOptions)
-    .json({
-      success: true,
-      message: "Email verified successfully! Welcome to Hath Ki Kala!",
-      data: { user: toUserResponse(user) },
-    });
-}
-
-// POST /api/auth/resend-otp - Resend OTP email
-export async function resendOtp(req: Request, res: Response) {
-  const { email } = req.body;
-  if (!email) {
-    throw new AppError("Email is required", 400);
-  }
-
-  const user = await User.findOne({ email });
-  if (!user) {
-    throw new AppError("User not found", 404);
-  }
-
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  console.log(`\n🔑 [DEV RESENT OTP CODE FOR ${user.email}]: ${otp}\n`);
-  user.emailVerificationToken = otp;
-  user.emailVerificationExpires = new Date(Date.now() + 15 * 60 * 1000);
-  await user.save();
-
-  await sendVerificationEmail(user.email, user.name, otp);
+  logVerifiedUserToSheet({ name: user.name, email: user.email }).catch((err) => {
+    console.error('Google Sheet verification status update failed:', err?.message || err);
+  });
 
   return res.status(200).json({
     success: true,
-    message: `A new 6-digit OTP has been sent to ${user.email}`,
+    message: "Email verified successfully!",
+    data: { user: toUserResponse(user) },
+  });
+}
+
+// POST /api/auth/resend-verification - Resend email verification link
+export async function resendVerification(req: Request, res: Response) {
+  const email = (req.body.email as string).trim().toLowerCase();
+
+  const user = await User.findOne({ email }).select(
+    "+emailVerificationToken +emailVerificationExpires +emailVerificationUsedToken"
+  );
+  if (!user) {
+    throw new AppError("No account found with this email address.", 404, "USER_NOT_FOUND");
+  }
+
+  if (user.isEmailVerified) {
+    throw new AppError(
+      "This email address is already verified. Please log in.",
+      400,
+      "ALREADY_VERIFIED"
+    );
+  }
+
+  const { rawToken, hashedToken } = generateVerificationToken();
+  user.emailVerificationToken = hashedToken;
+  user.emailVerificationExpires = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
+  user.set('emailVerificationUsedToken', undefined);
+  await user.save();
+
+  const verificationUrl = buildVerificationUrl(rawToken);
+  const emailResult = await sendVerificationEmailViaAppsScript({
+    name: user.name,
+    email: user.email,
+    verificationUrl,
+  });
+
+  if (!emailResult.success) {
+    const errorMsg =
+      emailResult.code === 'QUOTA_EXCEEDED'
+        ? 'Daily verification email quota has been reached. Please try again later.'
+        : 'Unable to send verification email right now. Please try again shortly.';
+    throw new AppError(errorMsg, 503, emailResult.code || 'EMAIL_DELIVERY_FAILED');
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: `A new verification email has been sent to ${user.email}. Please check your inbox.`,
   });
 }
 
 // POST /api/auth/login - Log in user
 export async function login(req: Request, res: Response) {
   const { emailOrPhone, password } = req.body as LoginDto;
+  const normalizedInput = emailOrPhone.trim();
 
-  const dbUser = await User.findOne({ $or: [{ email: emailOrPhone }, { phone: emailOrPhone }] }).select("+password");
+  const dbUser = await User.findOne({
+    $or: [{ email: normalizedInput.toLowerCase() }, { phone: normalizedInput }],
+  }).select("+password");
   if (!dbUser) {
     throw new AppError("No such user exists", 404);
   }
@@ -221,6 +257,15 @@ export async function login(req: Request, res: Response) {
   const isMatch = await bcrypt.compare(password, dbUser.password);
   if (!isMatch) {
     throw new AppError("Invalid password", 400);
+  }
+
+  if (!dbUser.isEmailVerified) {
+    throw new AppError(
+      "Please verify your email address before logging in.",
+      403,
+      "EMAIL_NOT_VERIFIED",
+      { email: dbUser.email }
+    );
   }
 
   const accessToken = jwt.sign(
