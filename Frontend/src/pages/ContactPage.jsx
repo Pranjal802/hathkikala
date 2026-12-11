@@ -37,7 +37,7 @@ export default function ContactPage() {
 
   return (
     <div className="bg-[#FFF8F2] min-h-screen pt-24 pb-16">
-      
+
       {/* Header */}
       <div className="bg-gradient-to-r from-[#3E2C23] via-[#5C4033] to-[#C97C5D] text-white py-14 px-4 text-center mb-10">
         <div className="max-w-4xl mx-auto">
@@ -53,7 +53,7 @@ export default function ContactPage() {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          
+
           {/* Info Card */}
           <div className="bg-[#3E2C23] text-white p-8 rounded-4xl shadow-lg space-y-8 md:col-span-1 flex flex-col justify-between">
             <div className="space-y-6">
@@ -69,7 +69,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <span className="text-white/60 block text-[10px]">Email Us</span>
-                    <span className="font-bold">support@hathkikala.com</span>
+                    <span className="font-bold">hathkikalashop@gmail.com</span>
                   </div>
                 </div>
 
