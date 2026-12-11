@@ -1,9 +1,11 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema, Document, Types } from 'mongoose';
 
 export interface IReview extends Document {
+  productId?: Types.ObjectId;
+  userId?: Types.ObjectId;
   customerName: string;
-  customerEmail: string;
-  productName: string;
+  customerEmail?: string;
+  productName?: string;
   rating: number; // 1-5
   comment: string;
   status: 'approved' | 'pending' | 'rejected';
@@ -14,11 +16,13 @@ export interface IReview extends Document {
 
 const reviewSchema = new Schema<IReview>(
   {
-    customerName: { type: String, required: true },
-    customerEmail: { type: String, required: true },
-    productName: { type: String, required: true },
+    productId: { type: Schema.Types.ObjectId, ref: 'Product', index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    customerName: { type: String, required: true, trim: true },
+    customerEmail: { type: String, trim: true, lowercase: true },
+    productName: { type: String, trim: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
-    comment: { type: String, required: true },
+    comment: { type: String, required: true, trim: true },
     status: { type: String, enum: ['approved', 'pending', 'rejected'], default: 'approved' },
     adminReply: { type: String },
     isVerifiedPurchase: { type: Boolean, default: true },

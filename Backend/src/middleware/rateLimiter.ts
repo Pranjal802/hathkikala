@@ -62,10 +62,6 @@ export function createRateLimiter({
 }
 
 function getClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0]?.trim() || req.ip || 'unknown';
-  }
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
@@ -74,6 +70,27 @@ export const signupRateLimiter = createRateLimiter({
   maxRequests: parseInt(process.env.RATE_LIMIT_SIGNUP_MAX || '10', 10),
   message: 'Too many signup attempts. Please wait a few minutes before trying again.',
   keyGenerator: (req) => `signup:${getClientIp(req)}`,
+});
+
+export const loginRateLimiter = createRateLimiter({
+  windowMs: parseInt(process.env.RATE_LIMIT_LOGIN_WINDOW_MS || String(15 * 60 * 1000), 10),
+  maxRequests: parseInt(process.env.RATE_LIMIT_LOGIN_MAX || '20', 10),
+  message: 'Too many login attempts. Please wait a few minutes before trying again.',
+  keyGenerator: (req) => `login:${getClientIp(req)}`,
+});
+
+export const forgotPasswordRateLimiter = createRateLimiter({
+  windowMs: parseInt(process.env.RATE_LIMIT_FORGOT_WINDOW_MS || String(15 * 60 * 1000), 10),
+  maxRequests: parseInt(process.env.RATE_LIMIT_FORGOT_MAX || '5', 10),
+  message: 'Too many password reset requests. Please wait a few minutes before trying again.',
+  keyGenerator: (req) => `forgot:${getClientIp(req)}`,
+});
+
+export const publicWriteRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 30,
+  message: 'Too many requests. Please slow down and try again shortly.',
+  keyGenerator: (req) => `pub:${req.path}:${getClientIp(req)}`,
 });
 
 export const resendVerificationRateLimiter = createRateLimiter({

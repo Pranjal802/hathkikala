@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import CustomizationRequest from '../models/CustomizationRequest.js';
+import Order from '../models/Order.js';
 import { AppError } from '../utils/AppError.js';
 import { notifyOwnerCustomizationRequest } from '../services/whatsappService.js';
 
@@ -20,6 +22,20 @@ export async function getMyCustomizationRequests(req: Request, res: Response) {
 // GET /api/customization-requests/order/:orderId - Get customization request for a specific order
 export async function getCustomizationByOrder(req: Request, res: Response) {
   const { orderId } = req.params;
+  if (!orderId || !mongoose.isValidObjectId(orderId)) {
+    throw new AppError('Invalid orderId format', 400);
+  }
+
+  const order = await Order.findById(orderId).select('userId');
+  if (!order) {
+    throw new AppError('Order not found', 404);
+  }
+
+  const isAdmin = req.user?.role === 'admin';
+  const isOwner = order.userId && req.user?._id && order.userId.toString() === req.user._id.toString();
+  if (!isAdmin && !isOwner) {
+    throw new AppError('Unauthorized to view customization requests for this order', 403);
+  }
 
   const reqItem = await CustomizationRequest.findOne({ orderId: orderId as any })
     .populate('orderId', 'totalAmount status createdAt');
@@ -57,23 +73,35 @@ export async function updateCustomizationAdmin(req: Request, res: Response) {
 // POST /api/customization-requests - Create a new customization request
 export async function createCustomizationRequest(req: Request, res: Response) {
   const { customerName, customerPhone, productName, requirements, orderId, notes } = req.body;
+  if (orderId && !mongoose.isValidObjectId(orderId)) {
+    throw new AppError('Invalid orderId format', 400);
+  }
+
+  const noteText =
+    (typeof requirements === 'string' && requirements.trim()) ||
+    (typeof notes === 'string' && notes.trim()) ||
+    'Custom size / color specifications';
+
+  const resolvedPhone =
+    (typeof customerPhone === 'string' && customerPhone.trim()) || req.user?.phone || undefined;
 
   const created = await CustomizationRequest.create({
     ...(req.user?._id ? { userId: req.user._id as any } : {}),
     ...(orderId ? { orderId } : {}),
-    customerName: customerName || req.user?.name || 'Customer',
-    customerPhone: customerPhone || req.user?.phone,
-    productName: productName || 'Handcrafted Custom Item',
-    requirements: requirements || notes || 'Custom size / color specifications',
+    customerName: (typeof customerName === 'string' && customerName.trim()) || req.user?.name || 'Customer',
+    ...(resolvedPhone ? { customerPhone: resolvedPhone } : {}),
+    productName: (typeof productName === 'string' && productName.trim()) || 'Handcrafted Custom Item',
+    requestedNotes: noteText,
+    requirements: noteText,
     status: 'pending',
-  } as any);
+  });
 
   // Trigger WhatsApp notification to owner
   notifyOwnerCustomizationRequest({
-    customerName: (created as any).customerName || customerName,
-    customerPhone: (created as any).customerPhone || customerPhone,
-    productName: (created as any).productName || productName,
-    requirements: (created as any).requirements || requirements || notes,
+    customerName: created.customerName || customerName,
+    customerPhone: created.customerPhone || customerPhone,
+    productName: created.productName,
+    requirements: created.requirements || noteText,
   }).catch((err) => console.error('WhatsApp customization notify error:', err));
 
   return res.status(201).json({

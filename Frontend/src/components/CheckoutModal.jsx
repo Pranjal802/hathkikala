@@ -72,15 +72,37 @@ export default function CheckoutModal() {
         showNotification('Please select a valid image file for the screenshot', 'error');
         return;
       }
+      if (paymentScreenshotPreview) {
+        URL.revokeObjectURL(paymentScreenshotPreview);
+      }
       setPaymentScreenshotFile(file);
       setPaymentScreenshotPreview(URL.createObjectURL(file));
     }
   };
 
+  const handleClose = () => {
+    if (paymentScreenshotPreview) {
+      URL.revokeObjectURL(paymentScreenshotPreview);
+    }
+    setStep('address');
+    setCheckoutOpen(false);
+  };
+
   const handleAddressSubmit = (e) => {
     e.preventDefault();
-    if (!addressForm.fullName || !addressForm.phone || !addressForm.line1 || !addressForm.city || !addressForm.state || !addressForm.postalCode) {
+    if (!addressForm.fullName.trim() || !addressForm.phone.trim() || !addressForm.line1.trim() || !addressForm.city.trim() || !addressForm.state.trim() || !addressForm.postalCode.trim()) {
       showNotification('Please fill in all required shipping address fields', 'error');
+      return;
+    }
+
+    const cleanPhone = addressForm.phone.replace(/\D/g, '');
+    if (cleanPhone.length < 10) {
+      showNotification('Please enter a valid 10-digit phone number', 'error');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(addressForm.postalCode.trim())) {
+      showNotification('Please enter a valid 6-digit PIN code', 'error');
       return;
     }
 
@@ -112,38 +134,38 @@ export default function CheckoutModal() {
         const order = res.data.order;
 
         if (selectedProvider === 'cashfree') {
-          try {
-            const cfRes = await api.createCashfreeOrder(order.id);
-            if (cfRes.success && cfRes.paymentSessionId) {
-              if (!cfRes.isSimulationMode) {
-                const cashfree = await load({ mode: 'sandbox' });
-                await cashfree.checkout({
-                  paymentSessionId: cfRes.paymentSessionId,
-                  redirectTarget: '_modal',
-                });
-              }
-
-              const verifyRes = await api.verifyCashfreePayment(order.id);
-              if (verifyRes.success) {
-                setCreatedOrder(verifyRes.data.order || order);
-                setCart([]);
-                setStep('confirmation');
-                showNotification('Cashfree Payment Successful! 🎉');
-                return;
-              }
-            }
-          } catch (cfErr) {
-            console.warn('Cashfree payment process note:', cfErr);
+          const cfRes = await api.createCashfreeOrder(order.id);
+          if (!cfRes.success || !cfRes.paymentSessionId) {
+            throw new Error(cfRes?.message || 'Unable to initialize Cashfree checkout');
           }
+          if (!cfRes.isSimulationMode) {
+            const cashfreeMode = import.meta.env.VITE_CASHFREE_MODE === 'production' ? 'production' : 'sandbox';
+            const cashfree = await load({ mode: cashfreeMode });
+            await cashfree.checkout({
+              paymentSessionId: cfRes.paymentSessionId,
+              redirectTarget: '_modal',
+            });
+          }
+
+          const verifyRes = await api.verifyCashfreePayment(order.id);
+          if (!verifyRes.success) {
+            throw new Error(verifyRes?.message || 'Payment was not completed');
+          }
+
+          setCreatedOrder(verifyRes.data.order || order);
+          setCart([]);
+          setStep('confirmation');
+          showNotification('Cashfree Payment Successful!');
+          return;
         }
 
         setCreatedOrder(order);
         setCart([]);
         setStep('confirmation');
         if (selectedProvider === 'upi_qr') {
-          showNotification('Payment proof submitted! Order placed successfully. 🎉');
+          showNotification('Payment proof submitted! Order placed successfully.');
         } else {
-          showNotification('Order placed successfully! 🎉');
+          showNotification('Order placed successfully!');
         }
       }
     } catch (err) {
@@ -183,20 +205,21 @@ export default function CheckoutModal() {
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent('Hath Ki Kala')}&am=${cartTotal}&cu=INR&tn=${encodeURIComponent('Order Payment')}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fadeIn">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-rose-100 my-auto">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fadeIn">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92dvh] overflow-y-auto border border-rose-100 my-auto custom-scrollbar">
         
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] px-6 py-4 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] px-5 sm:px-6 py-4 text-white flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5" />
-            <h3 className="font-extrabold text-lg">
+            <h3 className="font-extrabold text-base sm:text-lg">
               {step === 'upi_verification' ? 'Payment Verification' : step === 'confirmation' ? 'Order Placed' : 'Secure Checkout'}
             </h3>
           </div>
           <button
-            onClick={() => setCheckoutOpen(false)}
-            className="p-1.5 bg-white/20 hover:bg-rose-600 rounded-full transition text-white"
+            onClick={handleClose}
+            aria-label="Close checkout modal"
+            className="w-10 h-10 bg-white/20 hover:bg-rose-600 rounded-full transition text-white flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -315,7 +338,7 @@ export default function CheckoutModal() {
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#C97C5D]"
               />
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="text"
                   placeholder="City"
@@ -352,12 +375,11 @@ export default function CheckoutModal() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* UPI QR Payment Option */}
                 <label
-                  onClick={() => setPaymentMethod('upi_qr')}
                   className={`p-3 rounded-2xl border flex items-center gap-3 cursor-pointer transition ${
                     paymentMethod === 'upi_qr' ? 'border-[#C97C5D] bg-rose-50/70 shadow-sm' : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >
-                  <input type="radio" name="payment" checked={paymentMethod === 'upi_qr'} onChange={() => {}} className="accent-[#C97C5D]" />
+                  <input type="radio" name="payment" checked={paymentMethod === 'upi_qr'} onChange={() => setPaymentMethod('upi_qr')} className="accent-[#C97C5D]" />
                   <div>
                     <p className="font-bold text-sm text-gray-800 flex items-center gap-1">
                       <QrCode className="w-4 h-4 text-[#C97C5D]" /> Bank QR / UPI
@@ -368,12 +390,11 @@ export default function CheckoutModal() {
 
                 {/* Cashfree Pay */}
                 <label
-                  onClick={() => setPaymentMethod('cashfree')}
                   className={`p-3 rounded-2xl border flex items-center gap-3 cursor-pointer transition ${
                     paymentMethod === 'cashfree' ? 'border-[#C97C5D] bg-rose-50/70 shadow-sm' : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >
-                  <input type="radio" name="payment" checked={paymentMethod === 'cashfree'} onChange={() => {}} className="accent-[#C97C5D]" />
+                  <input type="radio" name="payment" checked={paymentMethod === 'cashfree'} onChange={() => setPaymentMethod('cashfree')} className="accent-[#C97C5D]" />
                   <div>
                     <p className="font-bold text-sm text-gray-800">Cashfree Pay</p>
                     <p className="text-[11px] text-gray-500">Cards & NetBanking</p>
@@ -382,12 +403,11 @@ export default function CheckoutModal() {
 
                 {/* Cash on Delivery */}
                 <label
-                  onClick={() => setPaymentMethod('cod')}
                   className={`p-3 rounded-2xl border flex items-center gap-3 cursor-pointer transition ${
                     paymentMethod === 'cod' ? 'border-[#C97C5D] bg-rose-50/70 shadow-sm' : 'border-gray-200 hover:bg-gray-50'
                   }`}
                 >
-                  <input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => {}} className="accent-[#C97C5D]" />
+                  <input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} className="accent-[#C97C5D]" />
                   <div>
                     <p className="font-bold text-sm text-gray-800">Cash on Delivery</p>
                     <p className="text-[11px] text-gray-500">Pay when delivered</p>

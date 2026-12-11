@@ -1,9 +1,9 @@
+import { Link } from "react-router-dom";
 import {
   Sparkles,
   Heart,
   ShieldCheck,
   HandHeart,
-  Star,
   ArrowRight,
 } from "lucide-react";
 import purseModel from "../assets/purse2_model.png";
@@ -88,9 +88,10 @@ export default function About() {
           {/* Left Side Image */}
           <div className="relative h-full">
 
-            <div className="h-full min-h-[750px] rounded-[36px] overflow-hidden shadow-2xl">
+            <div className="h-full min-h-[280px] sm:min-h-[420px] lg:min-h-[600px] rounded-[28px] sm:rounded-[36px] overflow-hidden shadow-2xl">
               <img
                 src={purseModel}
+                loading="lazy"
                 alt="Handmade Creations"
                 className="w-full h-full object-cover"
               />
@@ -173,36 +174,40 @@ export default function About() {
             </div>
 
             {/* Buttons */}
-            <div className="flex flex-wrap gap-5 mt-12">
-
-              <button className="group inline-flex items-center gap-3 bg-[#6B8E7F] hover:bg-[#5D7A6D] text-white px-8 py-4 rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl">
+            <div className="flex flex-wrap gap-4 sm:gap-5 mt-10 sm:mt-12">
+              <Link
+                to="/collections"
+                className="group inline-flex items-center justify-center gap-3 min-h-[48px] bg-[#6B8E7F] hover:bg-[#5D7A6D] text-white px-7 sm:px-8 py-3.5 rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl font-semibold"
+              >
                 Explore Collections
-
                 <ArrowRight
                   size={18}
                   className="group-hover:translate-x-1 transition-transform duration-300"
                 />
-              </button>
+              </Link>
 
-              <button className="border border-[#6B8E7F] text-[#6B8E7F] hover:bg-[#6B8E7F] hover:text-white px-8 py-4 rounded-2xl transition-all duration-300">
+              <Link
+                to="/contact"
+                className="inline-flex items-center justify-center min-h-[48px] border border-[#6B8E7F] text-[#6B8E7F] hover:bg-[#6B8E7F] hover:text-white px-7 sm:px-8 py-3.5 rounded-2xl transition-all duration-300 font-semibold"
+              >
                 Contact Us
-              </button>
+              </Link>
             </div>
           </div>
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-28">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 mt-16 sm:mt-24">
           {STATS.map((item, index) => (
             <div
               key={index}
-              className="bg-white rounded-3xl p-8 text-center shadow-sm hover:shadow-lg transition-all duration-300"
+              className="bg-white rounded-3xl p-5 sm:p-8 text-center shadow-sm hover:shadow-lg transition-all duration-300"
             >
-              <h3 className="text-4xl font-bold text-[#6B8E7F] mb-3">
+              <h3 className="text-2xl sm:text-4xl font-bold text-[#6B8E7F] mb-2 sm:mb-3">
                 {item.number}
               </h3>
 
-              <p className="text-gray-600 font-medium">
+              <p className="text-xs sm:text-base text-gray-600 font-medium">
                 {item.label}
               </p>
             </div>

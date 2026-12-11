@@ -41,13 +41,14 @@ export default function CollectionsPage() {
         {/* Categories Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {categories.map((cat, i) => (
-            <motion.div
+            <motion.button
+              type="button"
               key={cat.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
               onClick={() => handleSelectCollection(cat.id)}
-              className="bg-white p-6 rounded-3xl border border-rose-100 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer group flex flex-col justify-between"
+              className="text-left bg-white p-6 rounded-3xl border border-rose-100 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer group flex flex-col justify-between"
             >
               <div>
                 <div className="w-16 h-16 bg-[#F5E6DA] rounded-2xl flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition-transform">
@@ -68,7 +69,7 @@ export default function CollectionsPage() {
                 <span>View Collection</span>
                 <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
               </div>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
 

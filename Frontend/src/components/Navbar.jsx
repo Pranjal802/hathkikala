@@ -64,13 +64,13 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto flex h-20 items-center justify-between px-4 sm:px-6 lg:px-8">
         
         {/* Logo + wordmark */}
-        <Link to="/" className="flex items-center gap-3 cursor-pointer group">
-          <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6B8E7F] to-[#4F6B5C] shadow-md transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg overflow-hidden ring-1 ring-[#C9A227]/40">
+        <Link to="/" className="flex items-center gap-2 sm:gap-3 cursor-pointer group min-w-0">
+          <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6B8E7F] to-[#4F6B5C] shadow-md transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg overflow-hidden ring-1 ring-[#C9A227]/40">
             <img src={logo} alt={`${BRAND_NAME} logo`} className="w-full h-full object-cover" />
           </div>
 
-          <div className="leading-tight">
-            <h2 className="font-serif text-2xl tracking-wide bg-gradient-to-r from-[#4F6B5C] via-[#6B8E7F] to-[#9D6B7F] bg-clip-text text-transparent group-hover:from-[#9D6B7F] group-hover:to-[#4F6B5C] transition-all duration-500">
+          <div className="leading-tight min-w-0">
+            <h2 className="font-serif text-lg sm:text-2xl tracking-wide bg-gradient-to-r from-[#4F6B5C] via-[#6B8E7F] to-[#9D6B7F] bg-clip-text text-transparent group-hover:from-[#9D6B7F] group-hover:to-[#4F6B5C] transition-all duration-500 truncate">
               {BRAND_NAME}
             </h2>
             <span className="hidden sm:block text-[11px] italic text-[#9D6B7F] tracking-wide">
@@ -108,13 +108,13 @@ export default function Navbar() {
         </div>
 
         {/* Right Action Buttons */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           
           {/* Search Trigger */}
           <button
             onClick={() => setSearchOpen(true)}
             aria-label="Search"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
           >
             <Search size={19} />
           </button>
@@ -123,12 +123,12 @@ export default function Navbar() {
           <Link
             to="/wishlist"
             aria-label="Wishlist"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
             title="My Wishlist"
           >
             <Heart size={19} className={(wishlist?.length || 0) > 0 ? "fill-[#C97C5D] text-[#C97C5D]" : ""} />
             {(wishlist?.length || 0) > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#C97C5D] text-[10px] font-bold text-white ring-2 ring-[#F5F1E8]">
+              <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#C97C5D] text-[10px] font-bold text-white ring-2 ring-[#F5F1E8]">
                 {wishlist.length}
               </span>
             )}
@@ -138,11 +138,11 @@ export default function Navbar() {
           <button
             onClick={() => setCartOpen(true)}
             aria-label="Cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0] hover:scale-105"
           >
             <ShoppingCart size={19} />
             {cartCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#9D6B7F] text-[10px] font-bold text-white ring-2 ring-[#F5F1E8]">
+              <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#9D6B7F] text-[10px] font-bold text-white ring-2 ring-[#F5F1E8]">
                 {cartCount}
               </span>
             )}
@@ -153,14 +153,17 @@ export default function Navbar() {
             {user ? (
               <button
                 onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-full text-xs font-bold text-[#C97C5D] hover:bg-rose-100 transition shadow-sm"
+                aria-expanded={accountMenuOpen}
+                aria-label="Account menu"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[40px] bg-rose-50 border border-rose-200 rounded-full text-xs font-bold text-[#C97C5D] hover:bg-rose-100 transition shadow-sm"
               >
-                <User className="w-3.5 h-3.5" /> {user.name?.split(' ')[0] || 'Account'}
+                <User className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xs:inline sm:inline max-w-[70px] truncate">{user.name?.split(' ')[0] || 'Account'}</span>
               </button>
             ) : (
               <button
                 onClick={() => setLoginOpen(true)}
-                className="px-4 py-1.5 bg-[#6B8E7F] text-white font-bold rounded-full text-xs hover:bg-[#4F6B5C] transition shadow-sm"
+                className="px-3 sm:px-4 min-h-[40px] bg-[#6B8E7F] text-white font-bold rounded-full text-xs hover:bg-[#4F6B5C] transition shadow-sm whitespace-nowrap"
               >
                 Sign In
               </button>
@@ -234,7 +237,8 @@ export default function Navbar() {
           <button
             onClick={() => setIsOpen(!isOpen)}
             aria-label="Toggle menu"
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0]"
+            aria-expanded={isOpen}
+            className="md:hidden flex h-11 w-11 items-center justify-center rounded-full text-[#6B8E7F] transition-all duration-300 hover:bg-[#E8DDD0]"
           >
             {isOpen ? <X size={24} /> : <Menu size={24} />}
           </button>

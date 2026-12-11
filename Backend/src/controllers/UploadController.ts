@@ -2,13 +2,23 @@ import type { Request, Response } from 'express';
 import { uploadBufferToCloudinary, deleteFromCloudinary } from '../utils/cloudinaryUpload.js';
 import { AppError } from '../utils/AppError.js';
 
+const ALLOWED_ADMIN_FOLDERS = new Set(['handmade/uploads', 'handmade/products', 'handmade/categories', 'handmade/proofs']);
+
+function resolveSafeUploadFolder(req: Request): string {
+  if (req.user?.role !== 'admin') {
+    return 'handmade/proofs';
+  }
+  const requested = typeof req.body?.folder === 'string' ? req.body.folder.trim() : '';
+  return ALLOWED_ADMIN_FOLDERS.has(requested) ? requested : 'handmade/uploads';
+}
+
 // POST /api/upload/single - Admin only single image upload to Cloudinary
 export async function uploadSingleImage(req: Request, res: Response) {
   if (!req.file) {
     throw new AppError('No image file provided', 400);
   }
 
-  const folder = (req.body.folder as string) || 'handmade/uploads';
+  const folder = resolveSafeUploadFolder(req);
   const result = await uploadBufferToCloudinary(req.file.buffer, folder);
 
   return res.status(200).json({
@@ -25,7 +35,7 @@ export async function uploadMultipleImages(req: Request, res: Response) {
     throw new AppError('No image files provided', 400);
   }
 
-  const folder = (req.body.folder as string) || 'handmade/uploads';
+  const folder = resolveSafeUploadFolder(req);
   const uploadedResults = await Promise.all(
     files.map((file) => uploadBufferToCloudinary(file.buffer, folder))
   );

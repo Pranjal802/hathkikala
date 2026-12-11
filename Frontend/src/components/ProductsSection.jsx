@@ -111,6 +111,7 @@ export default function ProductsSection() {
                     <img
                       src={resolveImageUrl(product.thumbnail)}
                       onError={handleImageError}
+                      loading="lazy"
                       alt={product.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     />
@@ -130,7 +131,8 @@ export default function ProductsSection() {
                   {/* Wishlist */}
                   <button
                     onClick={() => toggleWishlist(product)}
-                    className="absolute top-4 left-4 bg-white/90 backdrop-blur-md p-2.5 rounded-full shadow-md hover:bg-white transition"
+                    aria-label={isWishlisted(product.id) ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+                    className="absolute top-3 left-3 bg-white/90 backdrop-blur-md w-11 h-11 rounded-full shadow-md hover:bg-white transition flex items-center justify-center"
                   >
                     <Heart
                       size={18}
@@ -138,10 +140,10 @@ export default function ProductsSection() {
                     />
                   </button>
 
-                  {/* Quick View Overlay Button */}
+                  {/* Quick View Overlay Button (always visible on touch devices, hover-revealed on desktop) */}
                   <button
                     onClick={() => setQuickViewProduct(product)}
-                    className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 hover:bg-white text-gray-800 text-xs font-bold px-4 py-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all flex items-center gap-1.5"
+                    className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-4 min-h-[38px] rounded-full shadow-lg opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Eye className="w-3.5 h-3.5 text-[#C97C5D]" /> Quick View
                   </button>
@@ -179,12 +181,12 @@ export default function ProductsSection() {
                       <span className="text-2xl font-extrabold text-[#C97C5D]">
                         ₹{product.discountPrice || product.basePrice}
                       </span>
-                      {product.discountPrice && (
+                      {product.discountPrice && product.discountPrice < product.basePrice && (
                         <>
                           <span className="text-sm text-gray-400 line-through">
                             ₹{product.basePrice}
                           </span>
-                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-extrabold rounded-full border border-emerald-200">
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-extrabold rounded-full border border-emerald-200 whitespace-nowrap">
                             {Math.round(((product.basePrice - product.discountPrice) / product.basePrice) * 100)}% OFF
                           </span>
                         </>
@@ -195,7 +197,7 @@ export default function ProductsSection() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => addToCart(product)}
-                        className="flex-1 bg-[#6B8E7F] hover:bg-[#5A7A6D] text-white py-3 rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 font-bold text-sm shadow-md"
+                        className="flex-1 min-h-[44px] bg-[#6B8E7F] hover:bg-[#5A7A6D] text-white py-3 rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 font-bold text-sm shadow-md"
                       >
                         <ShoppingCart size={17} />
                         Add to Cart
@@ -203,7 +205,8 @@ export default function ProductsSection() {
 
                       <button
                         onClick={() => toggleWishlist(product)}
-                        className={`p-3 rounded-2xl border transition-all duration-300 flex items-center justify-center shadow-sm ${
+                        aria-label={isWishlisted(product.id) ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+                        className={`w-12 min-h-[44px] rounded-2xl border transition-all duration-300 flex items-center justify-center shadow-sm ${
                           isWishlisted(product.id)
                             ? 'bg-rose-50 border-rose-200 text-rose-500 hover:bg-rose-100'
                             : 'bg-[#F7F2EB] border-gray-200 text-[#6B8E7F] hover:bg-rose-50 hover:text-rose-500 hover:border-rose-200'

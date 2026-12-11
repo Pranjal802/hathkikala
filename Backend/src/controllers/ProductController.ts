@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
@@ -91,19 +92,25 @@ export async function listAllProductsPublic(req: Request, res: Response) {
   const { categoryId, search, sort, isBestSeller, isTrending, page = '1', limit = '50' } = req.query;
 
   const filter: Record<string, unknown> = { isActive: true };
-  if (categoryId) filter.categoryId = categoryId;
+  if (categoryId) {
+    if (typeof categoryId !== 'string' || !mongoose.isValidObjectId(categoryId)) {
+      throw new AppError('Invalid categoryId format', 400);
+    }
+    filter.categoryId = categoryId;
+  }
   if (isBestSeller === 'true') filter.isBestSeller = true;
   if (isTrending === 'true') filter.isTrending = true;
 
   if (search && typeof search === 'string' && search.trim() !== '') {
+    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = [
-      { name: { $regex: search.trim(), $options: 'i' } },
-      { description: { $regex: search.trim(), $options: 'i' } },
+      { name: { $regex: escapedSearch, $options: 'i' } },
+      { description: { $regex: escapedSearch, $options: 'i' } },
     ];
   }
 
-  const pageNum = parseInt(page as string, 10) || 1;
-  const limitNum = parseInt(limit as string, 10) || 50;
+  const pageNum = Math.max(1, parseInt(String(page), 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 50));
   const skip = (pageNum - 1) * limitNum;
 
   let sortOption: Record<string, 1 | -1> = { createdAt: -1 };

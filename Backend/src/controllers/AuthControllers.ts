@@ -11,6 +11,7 @@ import {
   sendWelcomeEmail,
   sendPasswordResetEmail,
 } from "../services/emailService.js";
+import { getJwtSecret } from "../config/jwt-strategy.js";
 import {
   sendVerificationEmailViaAppsScript,
   verifyCodeInAppsScript,
@@ -349,6 +350,10 @@ export async function login(req: Request, res: Response) {
     throw new AppError("Invalid password", 400);
   }
 
+  if (!dbUser.isActive || dbUser.isAnonymized) {
+    throw new AppError("This account has been deactivated", 403);
+  }
+
   if (!dbUser.isEmailVerified) {
     throw new AppError(
       "Please verify your email address before logging in.",
@@ -360,7 +365,7 @@ export async function login(req: Request, res: Response) {
 
   const accessToken = jwt.sign(
     { userId: dbUser._id, email: dbUser.email },
-    process.env.JWT_SECRET as string,
+    getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || "7d" } as jwt.SignOptions
   );
 
@@ -381,18 +386,24 @@ export async function logout(req: Request, res: Response) {
 
 // POST /api/auth/forgot-password - Request password reset email
 export async function forgotPassword(req: Request, res: Response) {
-  const { email } = req.body;
-  if (!email) {
-    throw new AppError("Email is required", 400);
+  const emailRaw = req.body?.email;
+  const email = typeof emailRaw === 'string' ? emailRaw.trim().toLowerCase() : '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError("Please provide a valid email address", 400);
   }
 
   const user = await User.findOne({ email });
-  if (!user) {
+  if (!user || !user.isActive || user.isAnonymized) {
     throw new AppError("User with this email does not exist", 404);
   }
 
   const resetToken = crypto.randomBytes(32).toString('hex');
-  const resetUrl = `${req.headers.origin || 'http://localhost:5174'}/reset-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
+  user.passwordResetToken = hashVerificationToken(resetToken);
+  user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000);
+  await user.save();
+
+  const frontendUrl = (process.env.FRONTEND_URL || 'https://hathkikala-lwdc.vercel.app').replace(/\/+$/, '');
+  const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}&email=${encodeURIComponent(user.email)}`;
 
   await sendPasswordResetEmail(user.email, user.name, resetUrl);
 
@@ -405,7 +416,7 @@ export async function forgotPassword(req: Request, res: Response) {
 // POST /api/auth/google - Authenticate using Google OAuth ID token
 export async function googleLogin(req: Request, res: Response) {
   const { idToken, credential } = req.body;
-  const token = idToken || credential;
+  const token = typeof (idToken || credential) === 'string' ? (idToken || credential).trim() : '';
 
   if (!token) {
     throw new AppError("Google token is required", 400);
@@ -417,8 +428,23 @@ export async function googleLogin(req: Request, res: Response) {
     throw new AppError("Invalid or expired Google token", 400);
   }
 
-  const payload = (await googleRes.json()) as { email?: string; name?: string; sub?: string };
-  const { email, name } = payload;
+  const payload = (await googleRes.json()) as {
+    email?: string;
+    email_verified?: string | boolean;
+    name?: string;
+    sub?: string;
+    aud?: string;
+  };
+  const expectedAud = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (expectedAud && payload.aud && payload.aud !== expectedAud) {
+    throw new AppError("Google token audience mismatch", 401);
+  }
+  if (payload.email_verified === false || payload.email_verified === 'false') {
+    throw new AppError("Google account email is not verified", 400);
+  }
+
+  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+  const { name } = payload;
 
   if (!email) {
     throw new AppError("Unable to retrieve email from Google Account", 400);
@@ -426,16 +452,14 @@ export async function googleLogin(req: Request, res: Response) {
 
   let dbUser = await User.findOne({ email });
   if (!dbUser) {
-    // Create new account for Google user
+    // Create new account for Google user (leave phone undefined so sparse unique index avoids collisions)
     const randomPassword = crypto.randomBytes(16).toString('hex');
     const hashedPassword = await bcrypt.hash(randomPassword, 10);
-    const generatedPhone = `9${Math.floor(100000000 + Math.random() * 900000000)}`;
     const userDisplayName: string = (name && typeof name === 'string') ? name : (email.split('@')[0] || 'Customer');
 
     const createdUser = await User.create({
       name: userDisplayName,
-      email: email,
-      phone: generatedPhone,
+      email,
       password: hashedPassword,
       isEmailVerified: true,
       role: 'customer' as const,
@@ -446,17 +470,22 @@ export async function googleLogin(req: Request, res: Response) {
     sendWelcomeEmail(createdUser.email, createdUser.name).catch((err) =>
       console.error('Welcome email error:', err)
     );
-  } else if (!dbUser.isEmailVerified) {
-    dbUser.isEmailVerified = true;
-    await dbUser.save();
+  } else {
+    if (!dbUser.isActive || dbUser.isAnonymized) {
+      throw new AppError("This account has been deactivated", 403);
+    }
+    if (!dbUser.isEmailVerified) {
+      dbUser.isEmailVerified = true;
+      await dbUser.save();
+    }
   }
 
-  // Auto-link past guest orders matching Google user's email or phone
+  // Auto-link past guest orders matching Google user's verified email (or real phone if set)
   await autoLinkGuestOrders(dbUser._id, dbUser.email, dbUser.phone);
 
   const accessToken = jwt.sign(
     { userId: dbUser._id, email: dbUser.email },
-    process.env.JWT_SECRET as string,
+    getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || "7d" } as jwt.SignOptions
   );
 

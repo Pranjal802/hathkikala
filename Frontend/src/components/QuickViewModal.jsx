@@ -53,7 +53,8 @@ export default function QuickViewModal() {
               <button
                 id="quickview-close-btn"
                 onClick={() => setQuickViewProduct(null)}
-                className="absolute top-5 right-5 z-10 w-9 h-9 bg-white rounded-xl shadow-md flex items-center justify-center text-[#5C4033] hover:bg-[#D8A7B1] hover:text-white transition-all"
+                aria-label="Close quick view"
+                className="absolute top-4 right-4 z-10 w-10 h-10 bg-white rounded-xl shadow-md flex items-center justify-center text-[#5C4033] hover:bg-[#D8A7B1] hover:text-white transition-all"
               >
                 <X size={16} />
               </button>
@@ -135,14 +136,16 @@ export default function QuickViewModal() {
                       <div className="flex items-center gap-2 bg-[#F5E6DA] rounded-xl p-1">
                         <button
                           onClick={() => setQty((q) => Math.max(1, q - 1))}
-                          className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#D8A7B1] hover:text-white transition-all font-bold text-sm"
+                          aria-label="Decrease quantity"
+                          className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#D8A7B1] hover:text-white transition-all font-bold text-sm"
                         >
                           −
                         </button>
                         <span className="font-sans font-bold text-[#3E2C23] w-6 text-center">{qty}</span>
                         <button
                           onClick={() => setQty((q) => q + 1)}
-                          className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#C97C5D] hover:text-white transition-all font-bold text-sm"
+                          aria-label="Increase quantity"
+                          className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#C97C5D] hover:text-white transition-all font-bold text-sm"
                         >
                           +
                         </button>

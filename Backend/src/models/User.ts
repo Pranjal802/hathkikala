@@ -75,7 +75,7 @@ const userSchema = new Schema<IUser>({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone: { type: String, required: false, unique: true, sparse: true, trim: true },
-  password: { type: String, required: true }, // store bcrypt hash, never plain text
+  password: { type: String, required: true, select: false }, // store bcrypt hash, never plain text
   profilePhoto: { type: String },
 
   role: { type: String, enum: ['customer', 'admin', 'user'], default: 'customer' },
@@ -112,8 +112,10 @@ userSchema.set('toJSON', {
     delete ret.password;
     delete ret.refreshTokens;
     delete ret.emailVerificationToken;
+    delete ret.emailVerificationExpires;
     delete ret.emailVerificationUsedToken;
     delete ret.passwordResetToken;
+    delete ret.passwordResetExpires;
     return ret;
   },
 });

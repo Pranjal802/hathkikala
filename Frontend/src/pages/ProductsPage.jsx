@@ -239,14 +239,15 @@ export default function ProductsPage() {
                 Showing <strong className="text-[#C97C5D]">{filteredProducts.length}</strong> of {products.length} Products
               </span>
 
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
                 {/* Sort Dropdown */}
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-bold text-[#5C4033]/70">Sort By:</label>
+                  <label htmlFor="products-sort" className="text-xs font-bold text-[#5C4033]/70 whitespace-nowrap">Sort By:</label>
                   <select
+                    id="products-sort"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-[#F5E6DA]/50 pl-3 pr-8 py-1.5 rounded-xl font-sans text-xs font-bold text-[#3E2C23] focus:outline-none focus:ring-2 focus:ring-[#C97C5D]"
+                    className="bg-[#F5E6DA]/50 pl-3 pr-8 py-2 rounded-xl font-sans text-xs font-bold text-[#3E2C23] focus:outline-none focus:ring-2 focus:ring-[#C97C5D]"
                   >
                     <option value="featured">Featured Artisanal</option>
                     <option value="price_asc">Price: Low to High</option>
@@ -260,16 +261,18 @@ export default function ProductsPage() {
                 <div className="flex items-center bg-[#F5E6DA]/50 rounded-xl p-1 gap-1">
                   <button
                     onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded-lg transition ${
-                      viewMode === 'grid' ? 'bg-white shadow-sm text-[#C97C5D]' : 'text-gray-400'
+                    aria-label="Grid view"
+                    className={`w-9 h-9 flex items-center justify-center rounded-lg transition ${
+                      viewMode === 'grid' ? 'bg-white shadow-sm text-[#C97C5D]' : 'text-gray-500'
                     }`}
                   >
                     <Grid size={16} />
                   </button>
                   <button
                     onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded-lg transition ${
-                      viewMode === 'list' ? 'bg-white shadow-sm text-[#C97C5D]' : 'text-gray-400'
+                    aria-label="List view"
+                    className={`w-9 h-9 flex items-center justify-center rounded-lg transition ${
+                      viewMode === 'list' ? 'bg-white shadow-sm text-[#C97C5D]' : 'text-gray-500'
                     }`}
                   >
                     <List size={16} />
@@ -312,7 +315,7 @@ export default function ProductsPage() {
                   >
                     <div className="relative h-64 bg-gradient-to-br from-[#F5E6DA]/50 to-[#FDEEE4]/50 flex items-center justify-center overflow-hidden">
                       {prod.thumbnail ? (
-                        <img src={resolveImageUrl(prod.thumbnail)} onError={handleImageError} alt={prod.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        <img src={resolveImageUrl(prod.thumbnail)} onError={handleImageError} loading="lazy" alt={prod.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
                         <span className="text-6xl group-hover:scale-110 transition-transform duration-300">{prod.emoji || '🧸'}</span>
                       )}
@@ -325,14 +328,15 @@ export default function ProductsPage() {
 
                       <button
                         onClick={() => toggleWishlist(prod)}
-                        className="absolute top-3 left-3 bg-white/90 p-2 rounded-full shadow-sm hover:bg-white transition"
+                        aria-label={isWishlisted(prod.id) ? `Remove ${prod.name} from wishlist` : `Add ${prod.name} to wishlist`}
+                        className="absolute top-3 left-3 bg-white/90 w-10 h-10 flex items-center justify-center rounded-full shadow-sm hover:bg-white transition"
                       >
-                        <Heart size={16} className={isWishlisted(prod.id) ? 'text-rose-500 fill-rose-500' : 'text-gray-400'} />
+                        <Heart size={16} className={isWishlisted(prod.id) ? 'text-rose-500 fill-rose-500' : 'text-gray-500'} />
                       </button>
 
                       <button
                         onClick={() => setQuickViewProduct(prod)}
-                        className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-4 py-2 rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-all flex items-center gap-1.5"
+                        className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-4 py-2 rounded-full shadow-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <Eye size={14} className="text-[#C97C5D]" /> Quick View
                       </button>

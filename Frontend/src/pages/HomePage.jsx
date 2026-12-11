@@ -24,7 +24,7 @@ export default function HomePage() {
   }, [hash]);
 
   return (
-    <main>
+    <div>
       <HeroSection />
       <CategoriesSection />
       <ProductsSection />
@@ -32,6 +32,6 @@ export default function HomePage() {
       <TestimonialsSection />
       <AboutUs />
       <NewsletterSection />
-    </main>
+    </div>
   );
 }

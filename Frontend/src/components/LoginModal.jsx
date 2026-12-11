@@ -74,10 +74,11 @@ export default function LoginModal() {
           const container = document.getElementById('google-signin-container');
           if (container) {
             container.innerHTML = '';
+            const btnWidth = Math.min(320, Math.max(220, window.innerWidth - 96));
             window.google.accounts.id.renderButton(container, {
               theme: 'outline',
               size: 'large',
-              width: 320,
+              width: btnWidth,
               text: tab === 'login' ? 'signin_with' : 'signup_with',
               shape: 'pill',
             });
@@ -225,17 +226,20 @@ export default function LoginModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
-            <div className="bg-[#FFF8F2] rounded-4xl shadow-2xl w-full max-w-md overflow-hidden border border-rose-100">
+            <div className="bg-[#FFF8F2] rounded-4xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto border border-rose-100 my-auto custom-scrollbar">
               {/* Header */}
-              <div className="relative bg-gradient-to-br from-[#C97C5D] to-[#D8A7B1] p-7 text-center overflow-hidden">
+              <div className="relative bg-gradient-to-br from-[#C97C5D] to-[#D8A7B1] p-6 sm:p-7 text-center overflow-hidden">
                 <button
                   id="login-close-btn"
                   onClick={() => setLoginOpen(false)}
-                  className="absolute top-4 right-4 w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center text-white hover:bg-white/40 transition-all"
+                  aria-label="Close login modal"
+                  className="absolute top-3.5 right-3.5 w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-white hover:bg-white/40 transition-all"
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
                 <div className="relative">
                   <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-2">

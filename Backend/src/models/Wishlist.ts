@@ -22,7 +22,5 @@ const wishlistSchema = new Schema<IWishlist>({
   products: [WishlistItemSchema]
 }, { timestamps: true });
 
-wishlistSchema.index({ userId: 1 });
-
 export type WishlistDocument = HydratedDocument<IWishlist>;
 export default mongoose.model<IWishlist>('Wishlist', wishlistSchema);

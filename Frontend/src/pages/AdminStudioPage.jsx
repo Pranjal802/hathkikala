@@ -41,33 +41,34 @@ export default function AdminStudioPage() {
     return (
       <div className="min-h-screen bg-[#FFF8F2]">
         {/* Dedicated Admin Header */}
-        <header className="bg-[#3E2C23] text-white px-6 py-4 flex items-center justify-between shadow-md border-b border-white/10 sticky top-0 z-40">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/10 rounded-2xl flex items-center justify-center overflow-hidden border border-white/20">
+        <header className="bg-[#3E2C23] text-white px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3 shadow-md border-b border-white/10 sticky top-0 z-40">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 bg-white/10 rounded-2xl flex items-center justify-center overflow-hidden border border-white/20 shrink-0">
               <img src={logo} alt="Hath Ki Kala" className="w-full h-full object-cover" />
             </div>
-            <div>
-              <h1 className="font-serif text-lg font-bold text-[#F5E6DA] leading-none">हाथ की कला Studio</h1>
-              <span className="text-[10px] text-[#D8A7B1] font-mono">Operations & Management Dashboard</span>
+            <div className="min-w-0">
+              <h1 className="font-serif text-base sm:text-lg font-bold text-[#F5E6DA] leading-none truncate">हाथ की कला Studio</h1>
+              <span className="text-[10px] text-[#D8A7B1] font-mono hidden sm:inline">Operations & Management Dashboard</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Link
               to="/"
               target="_blank"
-              className="text-xs text-rose-100 hover:text-white flex items-center gap-1.5 transition font-medium bg-white/10 px-3 py-1.5 rounded-xl border border-white/10"
+              rel="noopener noreferrer"
+              className="text-xs text-rose-100 hover:text-white flex items-center gap-1.5 transition font-medium bg-white/10 px-3 py-2 rounded-xl border border-white/10"
             >
-              Customer Storefront <ExternalLink size={13} />
+              Storefront <ExternalLink size={13} />
             </Link>
 
-            <div className="hidden sm:flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#F5E6DA]">
+            <div className="hidden md:flex items-center gap-2 bg-white/10 px-3 py-2 rounded-xl text-xs font-semibold text-[#F5E6DA]">
               <ShieldCheck size={14} className="text-[#9CAF88]" /> {user.email}
             </div>
 
             <button
               onClick={logout}
-              className="bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-rose-500/30"
+              className="bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-rose-500/30"
             >
               <LogOut size={13} /> Sign Out
             </button>

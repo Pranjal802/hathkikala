@@ -11,12 +11,13 @@ import {
 } from '../controllers/ChatController.js';
 import { optionalProtect, protect } from '../middleware/protect.js';
 import { restrictTo } from '../middleware/restrictTo.js';
+import { publicWriteRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
 // Public / Customer Endpoints
 router.get('/questions', getChatQuestions);
-router.post('/ask-unanswered', optionalProtect, askUnansweredQuestion);
+router.post('/ask-unanswered', publicWriteRateLimiter, optionalProtect, askUnansweredQuestion);
 
 // Protected Admin Endpoints
 router.use(protect);

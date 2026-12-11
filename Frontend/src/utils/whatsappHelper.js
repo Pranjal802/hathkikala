@@ -12,18 +12,21 @@ export function createWhatsAppUrl(messageText, phoneNumber = OWNER_WHATSAPP_NUMB
  * 🛍️ Format New Order Notification for WhatsApp
  */
 export function formatOrderWhatsAppMessage(order) {
-  const orderId = order.orderNumber || order._id || 'HKK-NEW';
+  const orderId = order.orderNumber || order.id || order._id || 'HKK-NEW';
   const customerName = order.shippingAddress?.fullName || order.customerName || 'Customer';
   const customerPhone = order.shippingAddress?.phone || order.customerPhone || 'N/A';
-  const paymentMethod = order.paymentMethod?.toUpperCase() || 'COD';
+  const paymentMethod = (order.payment?.provider || order.paymentMethod || 'COD').toUpperCase();
   const totalAmount = order.totalAmount || order.grandTotal || 0;
 
   const itemsList = (order.items || [])
-    .map((item, idx) => `${idx + 1}. ${item.productName || item.title || 'Product'} (x${item.quantity || 1}) - ₹${item.price || 0}`)
+    .map((item, idx) => {
+      const price = item.unitPrice ?? item.price ?? 0;
+      return `${idx + 1}. ${item.productName || item.title || 'Product'} (x${item.quantity || 1}) - ₹${price}`;
+    })
     .join('\n');
 
   const fullAddress = order.shippingAddress
-    ? `${order.shippingAddress.addressLine1 || ''}, ${order.shippingAddress.city || ''}, ${order.shippingAddress.state || ''} - ${order.shippingAddress.pincode || ''}`
+    ? `${order.shippingAddress.line1 || order.shippingAddress.addressLine1 || ''}, ${order.shippingAddress.city || ''}, ${order.shippingAddress.state || ''} - ${order.shippingAddress.postalCode || order.shippingAddress.pincode || ''}`
     : 'Address attached in order details';
 
   return `🛍️ *NEW ORDER RECEIVED #${orderId}*

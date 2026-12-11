@@ -5,7 +5,6 @@ dotenv.config();
 
 async function testResend() {
   console.log('Sending test email via Resend SDK...');
-  console.log('API Key:', process.env.RESEND_API_KEY);
   console.log('From:', EMAIL_FROM);
 
   const targets = ['hathkikalashop@gmail.com', 'patelpranjal802@gmail.com'];

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '../../context/StoreContext.jsx';
 import { api } from '../../services/api.js';
 import { resolveImageUrl } from '../../utils/resolveImageUrl.js';
+import { escapeHtml, escapeCsvCell } from '../../utils/safeHtml.js';
 import {
   X, LayoutDashboard, Package, ShoppingBag, FolderTree, Tag, Megaphone, Users,
   Plus, Edit2, Trash2, CheckCircle, AlertTriangle, ArrowUpRight, Search, Eye, RefreshCw, Truck,
@@ -520,25 +521,25 @@ export default function AdminPanel() {
   };
 
   const printOrderInvoice = (ord) => {
-    const win = window.open('', '_blank');
+    const win = window.open('', '_blank', 'noopener,noreferrer');
     if (!win) return;
-    const itemsHtml = ord.items.map((it, idx) => `
+    const itemsHtml = (ord.items || []).map((it, idx) => `
       <tr>
         <td style="text-align:center;">${idx + 1}</td>
-        <td><strong>${it.productName}</strong><br/><small style="color:#666;">SKU: ${it.variantSku}</small></td>
-        <td style="text-align:center;">${it.quantity}</td>
-        <td style="text-align:right;">₹${it.unitPrice}</td>
-        <td style="text-align:right;">₹${it.lineTotal}</td>
+        <td><strong>${escapeHtml(it.productName)}</strong><br/><small style="color:#666;">SKU: ${escapeHtml(it.variantSku)}</small></td>
+        <td style="text-align:center;">${Number(it.quantity) || 0}</td>
+        <td style="text-align:right;">₹${Number(it.unitPrice) || 0}</td>
+        <td style="text-align:right;">₹${Number(it.lineTotal) || 0}</td>
       </tr>
     `).join('');
 
-    const taxAmount = Math.round(ord.subtotal * 0.05);
+    const taxAmount = Math.round((Number(ord.subtotal) || 0) * 0.05);
 
     win.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Tax Invoice - #${ord.id.slice(-8).toUpperCase()}</title>
+        <title>Invoice - #${escapeHtml(String(ord.id || '').slice(-8).toUpperCase())}</title>
         <style>
           body { font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; color: #222; max-width: 850px; margin: 0 auto; }
           .header { display: flex; justify-content: space-between; border-bottom: 3px solid #C97C5D; padding-bottom: 15px; margin-bottom: 25px; }
@@ -564,32 +565,32 @@ export default function AdminPanel() {
         <div class="header">
           <div>
             <div class="brand">🌸 Hath Ki Kala</div>
-            <div class="subbrand">Artisanal Handmade Crafts & Goods | GSTIN: 27AAAAA0000A1Z5<br/>Email: support@hathkikala.com</div>
+            <div class="subbrand">Artisanal Handmade Crafts &amp; Goods<br/>Email: hathkikalashop@gmail.com</div>
           </div>
           <div class="inv-title">
-            <h2>OFFICIAL TAX INVOICE</h2>
-            <p>Order ID: <strong>#${ord.id}</strong></p>
-            <p>Date: ${new Date(ord.createdAt).toLocaleDateString('en-IN')}</p>
+            <h2>ORDER INVOICE</h2>
+            <p>Order ID: <strong>#${escapeHtml(ord.id)}</strong></p>
+            <p>Date: ${escapeHtml(new Date(ord.createdAt).toLocaleDateString('en-IN'))}</p>
           </div>
         </div>
 
         <div class="grid">
           <div class="card">
-            <div class="card-title">Billed & Shipped To</div>
-            <strong>${ord.shippingAddress?.fullName}</strong><br/>
-            Phone: ${ord.shippingAddress?.phone}<br/>
-            Address: ${ord.shippingAddress?.line1} ${ord.shippingAddress?.line2 || ''}<br/>
-            ${ord.shippingAddress?.city}, ${ord.shippingAddress?.state} - ${ord.shippingAddress?.postalCode}<br/>
-            Country: ${ord.shippingAddress?.country || 'India'}
+            <div class="card-title">Billed &amp; Shipped To</div>
+            <strong>${escapeHtml(ord.shippingAddress?.fullName)}</strong><br/>
+            Phone: ${escapeHtml(ord.shippingAddress?.phone)}<br/>
+            Address: ${escapeHtml(ord.shippingAddress?.line1)} ${escapeHtml(ord.shippingAddress?.line2 || '')}<br/>
+            ${escapeHtml(ord.shippingAddress?.city)}, ${escapeHtml(ord.shippingAddress?.state)} - ${escapeHtml(ord.shippingAddress?.postalCode)}<br/>
+            Country: ${escapeHtml(ord.shippingAddress?.country || 'India')}
           </div>
 
           <div class="card">
-            <div class="card-title">Payment & Shipping Info</div>
-            Payment Method: <strong>${(ord.payment?.provider || 'COD').toUpperCase()}</strong><br/>
-            Payment Status: <strong>${(ord.payment?.status || 'PENDING').toUpperCase()}</strong><br/>
-            Fulfillment Status: <strong>${(ord.status || 'PLACED').toUpperCase()}</strong><br/>
-            ${ord.courierName ? `Courier: <strong>${ord.courierName}</strong><br/>` : ''}
-            ${ord.trackingNumber ? `AWB/Tracking: <strong>${ord.trackingNumber}</strong>` : ''}
+            <div class="card-title">Payment &amp; Shipping Info</div>
+            Payment Method: <strong>${escapeHtml((ord.payment?.provider || 'COD').toUpperCase())}</strong><br/>
+            Payment Status: <strong>${escapeHtml((ord.payment?.status || 'PENDING').toUpperCase())}</strong><br/>
+            Fulfillment Status: <strong>${escapeHtml((ord.status || 'PLACED').toUpperCase())}</strong><br/>
+            ${ord.courierName ? `Courier: <strong>${escapeHtml(ord.courierName)}</strong><br/>` : ''}
+            ${ord.trackingNumber ? `AWB/Tracking: <strong>${escapeHtml(ord.trackingNumber)}</strong>` : ''}
           </div>
         </div>
 
@@ -609,10 +610,10 @@ export default function AdminPanel() {
         </table>
 
         <div class="totals">
-          <div class="row"><span>Subtotal:</span><span>₹${ord.subtotal}</span></div>
+          <div class="row"><span>Subtotal:</span><span>₹${Number(ord.subtotal) || 0}</span></div>
           <div class="row"><span>Estimated GST (5%):</span><span>₹${taxAmount}</span></div>
-          <div class="row"><span>Shipping Fee:</span><span>₹${ord.shippingFee || 0}</span></div>
-          <div class="row grand"><span>Grand Total:</span><span>₹${ord.totalAmount}</span></div>
+          <div class="row"><span>Shipping Fee:</span><span>₹${Number(ord.shippingFee) || 0}</span></div>
+          <div class="row grand"><span>Grand Total:</span><span>₹${Number(ord.totalAmount) || 0}</span></div>
         </div>
 
         <div style="text-align: right;">
@@ -621,7 +622,7 @@ export default function AdminPanel() {
 
         <div class="footer">
           Thank you for supporting traditional Indian artisans with Hath Ki Kala! 💕<br/>
-          This is a computer-generated tax invoice and requires no signature.
+          This is a computer-generated invoice and requires no signature.
         </div>
       </body>
       </html>
@@ -631,13 +632,13 @@ export default function AdminPanel() {
   };
 
   const printPackingSlip = (ord) => {
-    const win = window.open('', '_blank');
+    const win = window.open('', '_blank', 'noopener,noreferrer');
     if (!win) return;
-    const itemsHtml = ord.items.map((it) => `
+    const itemsHtml = (ord.items || []).map((it) => `
       <tr>
         <td style="text-align:center; padding: 12px; border-bottom: 1px solid #eee;">[ &nbsp; ]</td>
-        <td style="padding: 12px; border-bottom: 1px solid #eee;"><strong>${it.productName}</strong><br/><small style="color:#666;">SKU: ${it.variantSku}</small></td>
-        <td style="text-align:center; padding: 12px; border-bottom: 1px solid #eee; font-weight: bold; font-size: 16px;">${it.quantity}</td>
+        <td style="padding: 12px; border-bottom: 1px solid #eee;"><strong>${escapeHtml(it.productName)}</strong><br/><small style="color:#666;">SKU: ${escapeHtml(it.variantSku)}</small></td>
+        <td style="text-align:center; padding: 12px; border-bottom: 1px solid #eee; font-weight: bold; font-size: 16px;">${Number(it.quantity) || 0}</td>
       </tr>
     `).join('');
 
@@ -645,7 +646,7 @@ export default function AdminPanel() {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Packing Slip - #${ord.id.slice(-8).toUpperCase()}</title>
+        <title>Packing Slip - #${escapeHtml(String(ord.id || '').slice(-8).toUpperCase())}</title>
         <style>
           body { font-family: sans-serif; padding: 30px; color: #111; max-width: 750px; margin: 0 auto; }
           .header { border-bottom: 2px dashed #000; padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
@@ -661,17 +662,17 @@ export default function AdminPanel() {
             <p style="margin:4px 0 0 0; font-size: 12px; color: #555;">PARCEL PACKING SLIP</p>
           </div>
           <div style="text-align: right;">
-            <h3 style="margin:0; font-family: monospace;">#${ord.id}</h3>
-            <p style="margin:4px 0 0 0; font-size: 12px;">Date: ${new Date(ord.createdAt).toLocaleDateString('en-IN')}</p>
+            <h3 style="margin:0; font-family: monospace;">#${escapeHtml(ord.id)}</h3>
+            <p style="margin:4px 0 0 0; font-size: 12px;">Date: ${escapeHtml(new Date(ord.createdAt).toLocaleDateString('en-IN'))}</p>
           </div>
         </div>
 
         <div class="box">
           <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #555;">SHIP TO:</div>
-          <h2 style="margin: 5px 0 0 0;">${ord.shippingAddress?.fullName}</h2>
-          <p style="margin: 5px 0 0 0; font-size: 14px; font-weight: bold;">Phone: ${ord.shippingAddress?.phone}</p>
-          <p style="margin: 5px 0 0 0; font-size: 13px;">${ord.shippingAddress?.line1} ${ord.shippingAddress?.line2 || ''}</p>
-          <p style="margin: 2px 0 0 0; font-size: 14px; font-weight: bold;">${ord.shippingAddress?.city}, ${ord.shippingAddress?.state} - ${ord.shippingAddress?.postalCode}</p>
+          <h2 style="margin: 5px 0 0 0;">${escapeHtml(ord.shippingAddress?.fullName)}</h2>
+          <p style="margin: 5px 0 0 0; font-size: 14px; font-weight: bold;">Phone: ${escapeHtml(ord.shippingAddress?.phone)}</p>
+          <p style="margin: 5px 0 0 0; font-size: 13px;">${escapeHtml(ord.shippingAddress?.line1)} ${escapeHtml(ord.shippingAddress?.line2 || '')}</p>
+          <p style="margin: 2px 0 0 0; font-size: 14px; font-weight: bold;">${escapeHtml(ord.shippingAddress?.city)}, ${escapeHtml(ord.shippingAddress?.state)} - ${escapeHtml(ord.shippingAddress?.postalCode)}</p>
         </div>
 
         <h3>Package Items Checklist</h3>
@@ -705,33 +706,34 @@ export default function AdminPanel() {
     }
     const headers = ['Order ID', 'Date', 'Customer Name', 'Email', 'Phone', 'Address', 'City', 'State', 'Postal Code', 'Payment Method', 'Payment Status', 'Status', 'Subtotal', 'Shipping Fee', 'Total Amount', 'Courier', 'Tracking Number'];
     const rows = orders.map(o => [
-      `#${o.id}`,
-      new Date(o.createdAt).toLocaleString('en-IN'),
-      `"${o.shippingAddress?.fullName || ''}"`,
-      `"${o.shippingAddress?.email || o.userId || ''}"`,
-      `"${o.shippingAddress?.phone || ''}"`,
-      `"${(o.shippingAddress?.line1 || '').replace(/"/g, '""')}"`,
-      `"${o.shippingAddress?.city || ''}"`,
-      `"${o.shippingAddress?.state || ''}"`,
-      `"${o.shippingAddress?.postalCode || ''}"`,
-      o.payment?.provider?.toUpperCase() || 'COD',
-      o.payment?.status?.toUpperCase() || 'PENDING',
-      o.status?.toUpperCase() || 'PLACED',
-      o.subtotal,
-      o.shippingFee,
-      o.totalAmount,
-      `"${o.courierName || ''}"`,
-      `"${o.trackingNumber || ''}"`
+      escapeCsvCell(`#${o.id}`),
+      escapeCsvCell(new Date(o.createdAt).toLocaleString('en-IN')),
+      escapeCsvCell(o.shippingAddress?.fullName || ''),
+      escapeCsvCell(o.shippingAddress?.email || o.userId || ''),
+      escapeCsvCell(o.shippingAddress?.phone || ''),
+      escapeCsvCell(o.shippingAddress?.line1 || ''),
+      escapeCsvCell(o.shippingAddress?.city || ''),
+      escapeCsvCell(o.shippingAddress?.state || ''),
+      escapeCsvCell(o.shippingAddress?.postalCode || ''),
+      escapeCsvCell(o.payment?.provider?.toUpperCase() || 'COD'),
+      escapeCsvCell(o.payment?.status?.toUpperCase() || 'PENDING'),
+      escapeCsvCell(o.status?.toUpperCase() || 'PLACED'),
+      Number(o.subtotal) || 0,
+      Number(o.shippingFee) || 0,
+      Number(o.totalAmount) || 0,
+      escapeCsvCell(o.courierName || ''),
+      escapeCsvCell(o.trackingNumber || '')
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvBlob = new Blob([[headers.join(','), ...rows.map(e => e.join(','))].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(csvBlob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `hathkikala_orders_${new Date().toISOString().slice(0,10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     showNotification(`Exported ${orders.length} order(s) to CSV! 📄`);
   };
 
@@ -764,6 +766,16 @@ export default function AdminPanel() {
       loadAdminData();
     } catch (err) {
       showNotification(err.message, 'error');
+    }
+  };
+
+  const handleUpdateTicketStatus = async (id, status, notes = undefined) => {
+    try {
+      await api.updateSupportTicket(id, { ...(status ? { status } : {}), ...(notes !== undefined ? { notes } : {}) });
+      showNotification('Support ticket updated!');
+      loadAdminData();
+    } catch (err) {
+      showNotification(err.message || 'Failed to update ticket', 'error');
     }
   };
 
@@ -843,24 +855,25 @@ export default function AdminPanel() {
       <div className="bg-white rounded-3xl shadow-xl w-full max-w-7xl min-h-[85vh] flex flex-col overflow-hidden border border-rose-100 my-2">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#C97C5D] via-[#D8A7B1] to-[#9CAF88] px-6 py-4 text-white flex items-center justify-between shadow-md">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl p-2 bg-white/20 rounded-2xl">✨</span>
-            <div>
-              <h2 className="text-xl font-extrabold tracking-wide drop-shadow">Hath Ki Kala Admin Studio</h2>
-              <p className="text-xs text-white/90 font-medium">Daily Operations & Store Management</p>
+        <div className="bg-gradient-to-r from-[#C97C5D] via-[#D8A7B1] to-[#9CAF88] px-4 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3 shadow-md">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-xl sm:text-2xl p-2 bg-white/20 rounded-2xl shrink-0">✨</span>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-extrabold tracking-wide drop-shadow truncate">Hath Ki Kala Admin Studio</h2>
+              <p className="text-xs text-white/90 font-medium">Daily Operations &amp; Store Management</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <button
               onClick={loadAdminData}
-              className="p-2 bg-white/20 hover:bg-white/30 rounded-xl transition text-white flex items-center gap-1 text-xs font-semibold"
+              className="px-3 py-2 bg-white/20 hover:bg-white/30 rounded-xl transition text-white flex items-center gap-1 text-xs font-semibold"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
             <button
               onClick={() => setAdminOpen(false)}
+              aria-label="Close admin panel"
               className="p-2 bg-white/20 hover:bg-rose-600 rounded-full transition text-white"
             >
               <X className="w-5 h-5" />
@@ -869,10 +882,10 @@ export default function AdminPanel() {
         </div>
 
         {/* Main Content Body */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
 
-          {/* Sidebar */}
-          <div className="w-56 bg-rose-50/50 border-r border-rose-100 p-4 flex flex-col gap-2 shrink-0">
+          {/* Responsive Sidebar (Horizontal scrollable tabs on mobile, vertical sidebar on md+) */}
+          <div className="w-full md:w-56 bg-rose-50/50 border-b md:border-b-0 md:border-r border-rose-100 p-3 md:p-4 flex flex-row md:flex-col gap-2 shrink-0 overflow-x-auto md:overflow-x-visible custom-scrollbar">
             <button
               onClick={() => setActiveTab('dashboard')}
               className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${
@@ -1069,7 +1082,7 @@ export default function AdminPanel() {
 
                   {/* Sub-tab switcher bar & Search */}
                   <div className="bg-white p-4 rounded-3xl border border-rose-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex bg-rose-50/60 p-1.5 rounded-2xl border border-rose-100">
+                    <div className="flex flex-wrap bg-rose-50/60 p-1.5 rounded-2xl border border-rose-100 gap-1">
                       <button
                         onClick={() => setProductSubTab('active')}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
@@ -1125,7 +1138,8 @@ export default function AdminPanel() {
                         </p>
                       </div>
                     ) : (
-                      <table className="w-full text-left border-collapse text-sm">
+                      <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] text-left border-collapse text-sm">
                         <thead>
                           <tr className="bg-rose-50/50 border-b border-rose-100 text-gray-600 font-bold">
                             <th className="p-4">Product</th>
@@ -1263,6 +1277,7 @@ export default function AdminPanel() {
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1445,7 +1460,7 @@ export default function AdminPanel() {
 
                             {ord.payment?.paymentProof && (
                               <button
-                                onClick={() => window.open(resolveImageUrl(ord.payment.paymentProof), '_blank')}
+                                onClick={() => window.open(resolveImageUrl(ord.payment.paymentProof), '_blank', 'noopener,noreferrer')}
                                 className="px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold rounded-xl text-xs transition flex items-center gap-1"
                                 title="View Payment Screenshot Proof"
                               >
@@ -1701,8 +1716,8 @@ export default function AdminPanel() {
               <div className="space-y-6">
                 <h3 className="text-2xl font-bold text-gray-800">Customer Directory</h3>
 
-                <div className="bg-white rounded-3xl border border-rose-100 shadow-sm overflow-hidden">
-                  <table className="w-full text-left border-collapse text-sm">
+                <div className="bg-white rounded-3xl border border-rose-100 shadow-sm overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-left border-collapse text-sm">
                     <thead>
                       <tr className="bg-rose-50/50 border-b border-rose-100 text-gray-600 font-bold">
                         <th className="p-4">Customer Email</th>
@@ -2670,8 +2685,8 @@ export default function AdminPanel() {
               <h4 className="font-bold text-gray-800 text-sm flex items-center gap-2">
                 <Package className="w-4 h-4 text-[#C97C5D]" /> Itemized Products
               </h4>
-              <div className="border border-gray-200 rounded-2xl overflow-hidden text-xs">
-                <table className="w-full text-left border-collapse">
+              <div className="border border-gray-200 rounded-2xl overflow-x-auto text-xs">
+                <table className="w-full min-w-[520px] text-left border-collapse">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200 font-bold text-gray-600">
                       <th className="p-3">Product Description</th>

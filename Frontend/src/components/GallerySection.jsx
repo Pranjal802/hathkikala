@@ -110,57 +110,55 @@ export default function GallerySection() {
           </p>
         </motion.div>
 
-        {/* Masonry Grid */}
-        <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
+        {/* Responsive Grid (uniform row heights on mobile/tablet, crisp cards on desktop) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {GALLERY_ITEMS.map((item, i) => (
             <motion.div
               key={item.id}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.5, delay: i * 0.08 }}
+              transition={{ duration: 0.5, delay: i * 0.06 }}
               whileHover={{ y: -6 }}
-              className="break-inside-avoid relative overflow-hidden rounded-[32px] shadow-md hover:shadow-2xl group cursor-pointer"
+              className="relative overflow-hidden rounded-[28px] sm:rounded-[32px] shadow-md hover:shadow-2xl group"
             >
               {/* Image Container */}
-              <div
-                className={`relative overflow-hidden ${
-                  item.tall ? "h-[520px]" : "h-[380px]"
-                }`}
-              >
+              <div className="relative overflow-hidden aspect-[4/5]">
                 <img
                   src={item.image}
+                  loading="lazy"
                   alt={item.label}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
 
                 {/* Gradient Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
 
                 {/* Top Category Badge */}
-                <div className="absolute top-5 left-5 bg-white/15 backdrop-blur-md border border-white/20 text-white text-xs px-4 py-2 rounded-full tracking-[2px] uppercase shadow-md">
+                <div className="absolute top-4 left-4 bg-white/15 backdrop-blur-md border border-white/20 text-white text-[11px] px-3.5 py-1.5 rounded-full tracking-[2px] uppercase shadow-md">
                   {item.category}
                 </div>
 
                 {/* Bottom Content */}
-                <div className="absolute bottom-0 left-0 w-full p-6">
-                  <h3 className="font-serif text-2xl text-white mb-3 leading-snug">
+                <div className="absolute bottom-0 left-0 w-full p-5 sm:p-6">
+                  <h3 className="font-serif text-xl sm:text-2xl text-white mb-3 leading-snug">
                     {item.label}
                   </h3>
 
-                  <div className="flex items-center justify-between">
-                    <span className="text-white/80 text-sm tracking-wide">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-white/85 text-xs sm:text-sm tracking-wide">
                       Handmade Collection
                     </span>
 
                     <a
-                      href="https://www.instagram.com"
+                      href="https://www.instagram.com/hathkikala_shop/?hl=en"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform cursor-pointer"
+                      aria-label={`View ${item.label} on Instagram`}
+                      className="w-11 h-11 bg-white rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform shrink-0"
                       title="View on Instagram"
                     >
-                      <Camera size={20} className="text-[#6B8E7F]" />
+                      <Camera size={19} className="text-[#6B8E7F]" />
                     </a>
                   </div>
                 </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../services/api.js';
 import { useStore } from '../context/StoreContext.jsx';
 import { resolveImageUrl } from '../utils/resolveImageUrl.js';
+import { isSafeHttpUrl } from '../utils/safeHtml.js';
 import { Search, Package, Truck, CheckCircle2, Clock, MapPin, AlertCircle, ArrowLeft, Download, ShieldCheck, HeartHandshake } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -214,11 +215,11 @@ export default function GuestOrderTrackingPage() {
                 <div className="text-xs text-blue-900 font-mono font-bold">
                   Tracking #: {order.trackingNumber}
                 </div>
-                {order.trackingUrl && (
+                {isSafeHttpUrl(order.trackingUrl) && (
                   <a
                     href={order.trackingUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-block text-xs font-bold text-blue-600 hover:underline pt-1"
                   >
                     Click to Open Live Carrier Tracking →
@@ -232,11 +233,11 @@ export default function GuestOrderTrackingPage() {
               <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Ordered Items ({order.items?.length || 0})</h4>
               <div className="space-y-3">
                 {order.items?.map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3.5 bg-gray-50/70 rounded-2xl border border-gray-100">
-                    <div className="flex items-center gap-3">
+                  <div key={idx} className="flex items-center justify-between gap-2 p-3.5 bg-gray-50/70 rounded-2xl border border-gray-100">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div className="w-12 h-12 bg-rose-100 rounded-xl flex items-center justify-center overflow-hidden shrink-0 text-lg">
                         {item.thumbnail ? (
-                          <img src={resolveImageUrl(item.thumbnail)} alt="" className="w-full h-full object-cover" />
+                          <img src={resolveImageUrl(item.thumbnail)} loading="lazy" alt={item.productName || 'Order item'} className="w-full h-full object-cover" />
                         ) : (
                           '📦'
                         )}

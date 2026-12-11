@@ -13,12 +13,14 @@ import {
 } from '../controllers/OrderController.js';
 import { protect, optionalProtect } from '../middleware/protect.js';
 import { restrictTo } from '../middleware/restrictTo.js';
+import { validate } from '../middleware/validate.js';
+import { createOrderSchema } from '../dtos/OrderDtos.js';
 
 const router = Router();
 
 // Public / Guest Routes
 router.post('/guest-lookup', guestLookupOrder);
-router.post('/', optionalProtect, createOrder);
+router.post('/', optionalProtect, validate(createOrderSchema), createOrder);
 
 // Protected Routes (requires login)
 router.use(protect);

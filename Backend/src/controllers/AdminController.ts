@@ -41,21 +41,29 @@ export async function listCoupons(req: Request, res: Response) {
 
 // POST /api/admin/coupons - Admin create coupon
 export async function createCoupon(req: Request, res: Response) {
-  const { code, discountType, discountValue, minOrderAmount } = req.body;
-  if (!code || !discountValue) {
+  const { code, discountType, discountValue, minOrderAmount, expiresAt } = req.body;
+  if (typeof code !== 'string' || !code.trim() || discountValue === undefined || discountValue === null) {
     throw new AppError('Code and discountValue are required', 400);
   }
 
-  const existing = await Coupon.findOne({ code: code.toUpperCase() });
+  const numericDiscount = Number(discountValue);
+  const type = discountType === 'fixed' ? 'fixed' : 'percentage';
+  if (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || (type === 'percentage' && numericDiscount > 100)) {
+    throw new AppError('Invalid discount value', 400);
+  }
+
+  const normalizedCode = code.trim().toUpperCase();
+  const existing = await Coupon.findOne({ code: normalizedCode });
   if (existing) {
     throw new AppError('Coupon code already exists', 409);
   }
 
   const coupon = await Coupon.create({
-    code: code.toUpperCase(),
-    discountType: discountType || 'percentage',
-    discountValue,
-    minOrderAmount: minOrderAmount || 0,
+    code: normalizedCode,
+    discountType: type,
+    discountValue: numericDiscount,
+    minOrderAmount: Math.max(0, Number(minOrderAmount) || 0),
+    ...(expiresAt ? { expiresAt: new Date(expiresAt) } : {}),
     isActive: true,
   });
 
@@ -65,32 +73,45 @@ export async function createCoupon(req: Request, res: Response) {
 // DELETE /api/admin/coupons/:id - Admin delete coupon
 export async function deleteCoupon(req: Request, res: Response) {
   const { id } = req.params;
-  await Coupon.findByIdAndDelete(id);
+  const deleted = await Coupon.findByIdAndDelete(id);
+  if (!deleted) {
+    throw new AppError('Coupon not found', 404);
+  }
   return res.status(200).json({ success: true, message: 'Coupon deleted' });
 }
 
 // POST /api/coupons/apply - Validate coupon code for checkout
 export async function validateCoupon(req: Request, res: Response) {
   const { code, orderAmount } = req.body;
-  if (!code) {
+  if (typeof code !== 'string' || !code.trim()) {
     throw new AppError('Coupon code is required', 400);
   }
 
-  const coupon = await Coupon.findOne({ code: code.toUpperCase(), isActive: true });
+  const numericAmount = Number(orderAmount);
+  if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+    throw new AppError('Valid orderAmount is required', 400);
+  }
+
+  const coupon = await Coupon.findOne({ code: code.trim().toUpperCase(), isActive: true });
   if (!coupon) {
     throw new AppError('Invalid or expired promo code', 404);
   }
 
-  if (coupon.minOrderAmount && orderAmount < coupon.minOrderAmount) {
+  if (coupon.expiresAt && coupon.expiresAt.getTime() < Date.now()) {
+    throw new AppError('This promo code has expired', 400);
+  }
+
+  if (coupon.minOrderAmount && numericAmount < coupon.minOrderAmount) {
     throw new AppError(`Minimum order amount for this coupon is ₹${coupon.minOrderAmount}`, 400);
   }
 
   let discountAmount = 0;
   if (coupon.discountType === 'percentage') {
-    discountAmount = Math.round((orderAmount * coupon.discountValue) / 100);
+    discountAmount = Math.round((numericAmount * coupon.discountValue) / 100);
   } else {
     discountAmount = coupon.discountValue;
   }
+  discountAmount = Math.min(numericAmount, Math.max(0, discountAmount));
 
   return res.status(200).json({
     success: true,
@@ -170,8 +191,11 @@ export async function updateReview(req: Request, res: Response) {
   const review = await Review.findByIdAndUpdate(
     id,
     { ...(status && { status }), ...(adminReply !== undefined && { adminReply }) },
-    { new: true }
+    { new: true, runValidators: true }
   );
+  if (!review) {
+    throw new AppError('Review not found', 404);
+  }
   return res.status(200).json({ success: true, message: 'Review updated', data: { review } });
 }
 
@@ -211,24 +235,31 @@ export async function updateSupportTicket(req: Request, res: Response) {
   const ticket = await SupportTicket.findByIdAndUpdate(
     id,
     { ...(status && { status }), ...(notes !== undefined && { notes }) },
-    { new: true }
+    { new: true, runValidators: true }
   );
+  if (!ticket) {
+    throw new AppError('Support ticket not found', 404);
+  }
   return res.status(200).json({ success: true, message: 'Support ticket updated', data: { ticket } });
 }
 
 // POST /api/support - Public endpoint for visitors to submit support inquiries
 export async function createSupportTicket(req: Request, res: Response) {
   const { customerName, email, phone, subject, message } = req.body;
-  if (!customerName || !email || !message) {
-    throw new AppError('Name, email, and message are required', 400);
+  if (
+    typeof customerName !== 'string' || !customerName.trim() ||
+    typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    typeof message !== 'string' || !message.trim()
+  ) {
+    throw new AppError('Valid name, email, and message are required', 400);
   }
 
   const ticket = await SupportTicket.create({
-    customerName,
-    email,
-    phone: phone || 'N/A',
-    subject: subject || 'General Inquiry',
-    message,
+    customerName: customerName.trim(),
+    email: email.trim().toLowerCase(),
+    phone: typeof phone === 'string' && phone.trim() ? phone.trim() : 'N/A',
+    subject: typeof subject === 'string' && subject.trim() ? subject.trim() : 'General Inquiry',
+    message: message.trim(),
     status: 'new',
   });
 

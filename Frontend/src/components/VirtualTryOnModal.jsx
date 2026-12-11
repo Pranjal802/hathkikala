@@ -33,6 +33,10 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
   const [generatedResult, setGeneratedResult] = useState(null);
   const [activeResultTab, setActiveResultTab] = useState('composite'); // 'composite' | 'ai_render'
   const [compositePhotoUrl, setCompositePhotoUrl] = useState('');
+  const [posX, setPosX] = useState(50); // percentage 0-100
+  const [posY, setPosY] = useState(55); // percentage 0-100
+  const [itemScale, setItemScale] = useState(35); // percentage 10-100
+  const [rotation, setRotation] = useState(0); // degrees -45 to 45
 
   if (!isOpen || !product) return null;
 
@@ -53,11 +57,6 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
       reader.readAsDataURL(file);
     }
   };
-
-  const [posX, setPosX] = useState(50); // percentage 0-100
-  const [posY, setPosY] = useState(55); // percentage 0-100
-  const [itemScale, setItemScale] = useState(35); // percentage 10-100
-  const [rotation, setRotation] = useState(0); // degrees -45 to 45
 
   const createCompositeImage = (
     userImgUrl,
@@ -124,7 +123,11 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
           ctx.fillText(`✨ Virtual Try-On: ${prodName}`, 42, 757);
 
           ctx.restore();
-          resolve(canvas.toDataURL('image/jpeg', 0.92));
+          try {
+            resolve(canvas.toDataURL('image/jpeg', 0.92));
+          } catch {
+            resolve(userImgUrl);
+          }
         };
         prodImg.onerror = () => resolve(userImgUrl);
         prodImg.src = prodImgUrl;
@@ -162,6 +165,9 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
           setIsGenerating(false);
           showNotification('AI Try-On preview generated successfully! ✨');
         }, 3200);
+      } else {
+        setIsGenerating(false);
+        showNotification(res?.message || 'AI Try-On generation failed', 'error');
       }
     } catch (err) {
       showNotification(err.message || 'AI Try-On generation failed', 'error');
@@ -298,7 +304,7 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
                 <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
                   2. Select Item Placement Style
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { id: 'wearing', label: 'Wearing Item' },
                     { id: 'holding', label: 'Carrying / Holding' },
@@ -308,7 +314,7 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
                       key={p.id}
                       type="button"
                       onClick={() => setPosePreference(p.id)}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold transition border ${
+                      className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition border ${
                         posePreference === p.id
                           ? 'bg-[#C97C5D] text-white border-[#C97C5D]'
                           : 'bg-gray-50 text-gray-700 border-gray-200'
@@ -386,7 +392,7 @@ export default function VirtualTryOnModal({ product, isOpen, onClose }) {
               </div>
 
               {/* Generated Image Result Display */}
-              <div className="relative aspect-4/3 rounded-3xl overflow-hidden border-2 border-rose-100 shadow-lg bg-rose-50/50">
+              <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border-2 border-rose-100 shadow-lg bg-rose-50/50">
                 <img
                   src={activeResultTab === 'composite' ? compositePhotoUrl : generatedResult.generatedImageUrl}
                   alt="AI Try-On Result"

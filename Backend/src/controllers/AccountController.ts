@@ -64,8 +64,15 @@ export async function addAddress(req: Request, res: Response) {
 
   const { label, fullName, phone, line1, line2, city, state, postalCode, country, isDefault } = req.body;
 
-  if (!fullName || !phone || !line1 || !city || !state || !postalCode) {
-    throw new AppError('Required address fields are missing', 400);
+  if (
+    typeof fullName !== 'string' || !fullName.trim() ||
+    typeof phone !== 'string' || !phone.trim() ||
+    typeof line1 !== 'string' || !line1.trim() ||
+    typeof city !== 'string' || !city.trim() ||
+    typeof state !== 'string' || !state.trim() ||
+    typeof postalCode !== 'string' || !postalCode.trim()
+  ) {
+    throw new AppError('Required address fields are missing or invalid', 400);
   }
 
   const isFirstAddress = (user.addresses || []).length === 0;
@@ -115,15 +122,15 @@ export async function updateAddress(req: Request, res: Response) {
 
   const { label, fullName, phone, line1, line2, city, state, postalCode, country, isDefault } = req.body;
 
-  if (label !== undefined) targetAddr.label = label;
-  if (fullName !== undefined) targetAddr.fullName = fullName.trim();
-  if (phone !== undefined) targetAddr.phone = phone.trim();
-  if (line1 !== undefined) targetAddr.line1 = line1.trim();
-  if (line2 !== undefined) targetAddr.line2 = line2.trim();
-  if (city !== undefined) targetAddr.city = city.trim();
-  if (state !== undefined) targetAddr.state = state.trim();
-  if (postalCode !== undefined) targetAddr.postalCode = postalCode.trim();
-  if (country !== undefined) targetAddr.country = country;
+  if (typeof label === 'string') targetAddr.label = label.trim();
+  if (typeof fullName === 'string' && fullName.trim()) targetAddr.fullName = fullName.trim();
+  if (typeof phone === 'string' && phone.trim()) targetAddr.phone = phone.trim();
+  if (typeof line1 === 'string' && line1.trim()) targetAddr.line1 = line1.trim();
+  if (typeof line2 === 'string') targetAddr.line2 = line2.trim();
+  if (typeof city === 'string' && city.trim()) targetAddr.city = city.trim();
+  if (typeof state === 'string' && state.trim()) targetAddr.state = state.trim();
+  if (typeof postalCode === 'string' && postalCode.trim()) targetAddr.postalCode = postalCode.trim();
+  if (typeof country === 'string' && country.trim()) targetAddr.country = country.trim();
 
   if (isDefault) {
     user.addresses.forEach((addr) => {
@@ -241,7 +248,7 @@ export async function changePassword(req: Request, res: Response) {
   }
 
   const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) {
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || !newPassword) {
     throw new AppError('Current password and new password are required', 400);
   }
 
@@ -281,7 +288,10 @@ export async function deleteAccountSelfServe(req: Request, res: Response) {
     throw new AppError('User not found', 404);
   }
 
-  if (dbUser.password && passwordConfirm) {
+  if (dbUser.password) {
+    if (typeof passwordConfirm !== 'string' || !passwordConfirm) {
+      throw new AppError('Password confirmation is required to delete your account', 400);
+    }
     const isMatch = await bcrypt.compare(passwordConfirm, dbUser.password);
     if (!isMatch) {
       throw new AppError('Password confirmation is incorrect', 400);
@@ -291,7 +301,7 @@ export async function deleteAccountSelfServe(req: Request, res: Response) {
   // Anonymize personal info while retaining order history for legal accounting
   dbUser.name = 'Deleted Account';
   dbUser.email = `deleted_${dbUser._id}@anonymized.local`;
-  dbUser.phone = `000000${Math.floor(1000 + Math.random() * 9000)}`;
+  dbUser.set('phone', undefined);
   dbUser.addresses = [];
   dbUser.isAnonymized = true;
   dbUser.anonymizedAt = new Date();

@@ -7,7 +7,10 @@ function attributesToPlainObject(attributes: Map<string, string> | Record<string
 // Orders are frozen snapshots (see Order model comments) - unlike Cart, we
 // don't need to fetch live product data here at all, everything needed to
 // display the order is already stored on the order itself.
-export function toOrderResponse(order: OrderDocument) {
+export function toOrderResponse(
+  order: OrderDocument,
+  options: { includeStaffNotes?: boolean } = {}
+) {
   return {
     id: order._id.toString(),
     userId: order.userId ? order.userId.toString() : null,
@@ -17,7 +20,7 @@ export function toOrderResponse(order: OrderDocument) {
     trackingUrl: order.trackingUrl ?? null,
     customizationNotes: order.customizationNotes ?? null,
     cancelReason: order.cancelReason ?? null,
-    staffNotes: order.staffNotes ?? [],
+    ...(options.includeStaffNotes ? { staffNotes: order.staffNotes ?? [] } : {}),
     items: order.items.map((item) => ({
       productId: item.productId.toString(),
       productName: item.productName,

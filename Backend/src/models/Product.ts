@@ -55,6 +55,8 @@ export interface IProduct {
   emoji?: string;
   isBestSeller?: boolean;
   isTrending?: boolean;
+  rating?: number;
+  reviewCount?: number;
 
   isActive: boolean; // sold out / discontinued toggle
 }
@@ -72,9 +74,11 @@ const productSchema = new Schema<IProduct>({
   emoji: { type: String },
   isBestSeller: { type: Boolean, default: false },
   isTrending: { type: Boolean, default: false },
+  rating: { type: Number, default: 5, min: 0, max: 5 },
+  reviewCount: { type: Number, default: 0, min: 0 },
 
   isCustomizable: { type: Boolean, default: false },
-  productionTimeDays: { type: Number },
+  productionTimeDays: { type: Number, min: 0 },
 
   variants: [VariantSchema],
   images: [ImageSchema],

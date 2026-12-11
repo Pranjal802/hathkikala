@@ -78,7 +78,8 @@ export default function CartDrawer() {
               <button
                 id="cart-close-btn"
                 onClick={() => setCartOpen(false)}
-                className="w-9 h-9 rounded-xl bg-[#F5E6DA] flex items-center justify-center hover:bg-[#D8A7B1] hover:text-white transition-all text-[#3E2C23]"
+                aria-label="Close cart drawer"
+                className="w-11 h-11 rounded-xl bg-[#F5E6DA] flex items-center justify-center hover:bg-[#D8A7B1] hover:text-white transition-all text-[#3E2C23]"
               >
                 <X size={18} />
               </button>
@@ -111,7 +112,7 @@ export default function CartDrawer() {
                     className="bg-white rounded-2xl p-4 shadow-sm border border-rose-100 flex gap-4"
                   >
                     <div className="w-16 h-16 bg-gradient-to-br from-[#F5E6DA] to-[#FDEEE4] rounded-xl flex items-center justify-center flex-shrink-0 text-2xl overflow-hidden">
-                      {item.thumbnail ? <img src={resolveImageUrl(item.thumbnail)} alt="" className="w-full h-full object-cover" /> : '🧸'}
+                      {item.thumbnail ? <img src={resolveImageUrl(item.thumbnail)} alt={item.productName || item.name || 'Cart item'} className="w-full h-full object-cover" /> : '🧸'}
                     </div>
 
                     {/* Info */}
@@ -125,25 +126,28 @@ export default function CartDrawer() {
                         </div>
                         <button
                           onClick={() => updateCartQty(item.id || item._id, -item.quantity)}
-                          className="text-[#D8A7B1] hover:text-[#C97C5D] transition-colors flex-shrink-0"
+                          aria-label={`Remove ${item.productName || item.name || 'item'} from cart`}
+                          className="w-9 h-9 -mr-1.5 -mt-1 rounded-lg flex items-center justify-center text-[#D8A7B1] hover:text-[#C97C5D] hover:bg-rose-50 transition-colors flex-shrink-0"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={15} />
                         </button>
                       </div>
 
                       <div className="flex items-center justify-between mt-3">
                         {/* Qty */}
-                        <div className="flex items-center gap-2 bg-[#F5E6DA] rounded-xl p-1">
+                        <div className="flex items-center gap-1.5 bg-[#F5E6DA] rounded-xl p-1">
                           <button
                             onClick={() => updateCartQty(item.id || item._id, -1)}
-                            className="w-6 h-6 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#D8A7B1] hover:text-white transition-all text-xs font-bold"
+                            aria-label="Decrease quantity"
+                            className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#D8A7B1] hover:text-white transition-all text-sm font-bold"
                           >
                             -
                           </button>
-                          <span className="font-sans text-sm font-bold text-[#3E2C23] w-5 text-center">{item.quantity}</span>
+                          <span className="font-sans text-sm font-bold text-[#3E2C23] w-6 text-center">{item.quantity}</span>
                           <button
                             onClick={() => updateCartQty(item.id || item._id, 1)}
-                            className="w-6 h-6 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#C97C5D] hover:text-white transition-all text-xs font-bold"
+                            aria-label="Increase quantity"
+                            className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shadow-sm hover:bg-[#C97C5D] hover:text-white transition-all text-sm font-bold"
                           >
                             +
                           </button>

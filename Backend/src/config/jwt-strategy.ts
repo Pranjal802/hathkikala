@@ -14,24 +14,31 @@ const cookieExtractor = (req: Request): string | null => {
     return null;
 };
 
-const secret = process.env.JWT_SECRET || '771a68cc448bae219196b26c0c7948f133857cbd61bb505d92454309c78511b50315a1dfafa08a370018b30cdd709a32fd1d7f012ebce85aa763a0154d93bfe1';
+export function getJwtSecret(): string {
+    const envSecret = process.env.JWT_SECRET?.trim();
+    if (envSecret) return envSecret;
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('JWT_SECRET environment variable must be set in production');
+    }
+    return 'dev-only-insecure-jwt-secret-change-me';
+}
 
 const options: StrategyOptionsWithoutRequest = {
     jwtFromRequest: ExtractJwt.fromExtractors([
         cookieExtractor,
         ExtractJwt.fromAuthHeaderAsBearerToken(),
     ]),
-    secretOrKey: secret,
+    secretOrKey: getJwtSecret(),
 };
 
 passport.use(
     new JwtStrategy(options, async (payload, done) => {
         try {
-            if (Date.now() >= payload.exp * 1000) {
+            if (!payload?.exp || Date.now() >= payload.exp * 1000) {
                 return done(null, false, { message: "Session expired" });
             }
             const user = await User.findById(payload.userId);
-            if (!user) {
+            if (!user || !user.isActive || user.isAnonymized) {
                 return done(null, false);
             }
             return done(null, user); // attaches user to req.user

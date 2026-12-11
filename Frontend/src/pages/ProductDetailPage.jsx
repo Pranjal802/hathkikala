@@ -91,7 +91,7 @@ export default function ProductDetailPage() {
           
           {/* PHOTO GALLERY */}
           <div className="space-y-4">
-            <div className="relative h-96 sm:h-[450px] bg-gradient-to-br from-[#F5E6DA]/50 to-[#FDEEE4]/50 rounded-3xl overflow-hidden flex items-center justify-center border border-rose-100">
+            <div className="relative h-72 sm:h-96 md:h-[450px] bg-gradient-to-br from-[#F5E6DA]/50 to-[#FDEEE4]/50 rounded-3xl overflow-hidden flex items-center justify-center border border-rose-100">
               {images[activeImageIndex] ? (
                 <img src={resolveImageUrl(images[activeImageIndex])} alt={product.name} className="w-full h-full object-cover" />
               ) : (
@@ -111,11 +111,12 @@ export default function ProductDetailPage() {
                   <button
                     key={i}
                     onClick={() => setActiveImageIndex(i)}
+                    aria-label={`View ${product.name} photo ${i + 1}`}
                     className={`w-20 h-20 rounded-2xl overflow-hidden border-2 transition shrink-0 ${
                       activeImageIndex === i ? 'border-[#C97C5D] scale-95' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <img src={resolveImageUrl(imgUrl)} alt="" className="w-full h-full object-cover" />
+                    <img src={resolveImageUrl(imgUrl)} loading="lazy" alt={`${product.name} thumbnail ${i + 1}`} className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -238,7 +239,8 @@ export default function ProductDetailPage() {
 
                 <button
                   onClick={() => toggleWishlist(product)}
-                  className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm transition ${
+                  aria-label={isWishlisted(product.id) ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+                  className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm transition shrink-0 ${
                     isWishlisted(product.id) ? 'bg-[#D8A7B1] text-white' : 'bg-[#F5E6DA] text-[#D8A7B1]'
                   }`}
                 >
@@ -254,7 +256,7 @@ export default function ProductDetailPage() {
               />
 
               {/* Guarantees */}
-              <div className="grid grid-cols-3 gap-2 bg-[#F5E6DA]/40 p-3 rounded-2xl text-center text-[11px] text-[#5C4033]/80 font-bold">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#F5E6DA]/40 p-3.5 rounded-2xl text-center text-[11px] text-[#5C4033]/80 font-bold">
                 <div className="flex flex-col items-center gap-1">
                   <HandHeart size={16} className="text-[#C97C5D]" /> 100% Handmade
                 </div>

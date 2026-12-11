@@ -7,7 +7,9 @@ import { AppError } from '../utils/AppError.js';
 // GET /api/reviews/product/:productId - Public get approved product reviews
 export async function getProductReviews(req: Request, res: Response) {
   const { productId } = req.params;
-  const reviews = await Review.find({ productId: productId as any, status: 'approved' }).sort({ createdAt: -1 });
+  const reviews = await Review.find({ productId: productId as any, status: 'approved' })
+    .select('-customerEmail')
+    .sort({ createdAt: -1 });
 
   return res.status(200).json({
     success: true,
@@ -20,12 +22,12 @@ export async function createReview(req: Request, res: Response) {
   const userId = req.user!._id;
   const { productId, rating, comment } = req.body;
 
-  if (!productId || !rating || !comment) {
+  if (!productId || !rating || typeof comment !== 'string' || !comment.trim()) {
     throw new AppError('Product ID, rating, and comment are required', 400);
   }
 
   const numericRating = Number(rating);
-  if (numericRating < 1 || numericRating > 5) {
+  if (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
     throw new AppError('Rating must be between 1 and 5 stars', 400);
   }
 
@@ -47,6 +49,8 @@ export async function createReview(req: Request, res: Response) {
     productId,
     userId,
     customerName: req.user!.name || req.user!.email.split('@')[0],
+    customerEmail: req.user!.email,
+    productName: product.name,
     rating: numericRating,
     comment: comment.trim(),
     isVerifiedPurchase,
@@ -94,7 +98,11 @@ export async function getUnreviewedItems(req: Request, res: Response) {
   }
 
   const userReviews = await Review.find({ userId: userId as any });
-  const reviewedProductIds = new Set(userReviews.map((r: any) => (r.productId?._id || r.productId).toString()));
+  const reviewedProductIds = new Set(
+    userReviews
+      .map((r: any) => (r.productId?._id || r.productId)?.toString())
+      .filter(Boolean)
+  );
 
   const unreviewedMap = new Map<string, { productId: string; productName: string; orderId: string; deliveredAt: Date }>();
 

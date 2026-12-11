@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useStore } from '../context/StoreContext.jsx';
 import { api } from '../services/api.js';
 import { resolveImageUrl } from '../utils/resolveImageUrl.js';
+import { escapeHtml } from '../utils/safeHtml.js';
 import {
   User, MapPin, Phone, Mail, Plus, Edit2, Trash2, CheckCircle2, ShieldCheck, Home, Briefcase, Tag, X, Save, Sparkles,
   Package, Heart, Star, Bell, Lock, AlertTriangle, RefreshCcw, Download, Printer, Truck, Clock, HeartHandshake, Eye, Check, ChevronLeft, ChevronRight
@@ -307,19 +308,19 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div class="details-grid">
+          <div className="details-grid">
             <div class="box">
-              <strong>Billed & Shipped To:</strong><br/>
-              ${order.shippingAddress?.fullName}<br/>
-              ${order.shippingAddress?.line1}, ${order.shippingAddress?.line2 || ''}<br/>
-              ${order.shippingAddress?.city}, ${order.shippingAddress?.state} - ${order.shippingAddress?.postalCode}<br/>
-              Phone: ${order.shippingAddress?.phone}
+              <strong>Billed &amp; Shipped To:</strong><br/>
+              ${escapeHtml(order.shippingAddress?.fullName)}<br/>
+              ${escapeHtml(order.shippingAddress?.line1)}${order.shippingAddress?.line2 ? `, ${escapeHtml(order.shippingAddress.line2)}` : ''}<br/>
+              ${escapeHtml(order.shippingAddress?.city)}, ${escapeHtml(order.shippingAddress?.state)} - ${escapeHtml(order.shippingAddress?.postalCode)}<br/>
+              Phone: ${escapeHtml(order.shippingAddress?.phone)}
             </div>
             <div class="box">
               <strong>Payment Summary:</strong><br/>
-              Status: ${(order.payment?.status || 'PENDING').toUpperCase()}<br/>
-              Method: ${(order.payment?.provider || 'COD').toUpperCase()}<br/>
-              Fulfillment: ${order.status.toUpperCase()}
+              Status: ${escapeHtml((order.payment?.status || 'PENDING').toUpperCase())}<br/>
+              Method: ${escapeHtml((order.payment?.provider || 'COD').toUpperCase())}<br/>
+              Fulfillment: ${escapeHtml(String(order.status || '').toUpperCase())}
             </div>
           </div>
 
@@ -334,13 +335,13 @@ export default function ProfilePage() {
               </tr>
             </thead>
             <tbody>
-              ${order.items.map((item) => `
+              ${(order.items || []).map((item) => `
                 <tr>
-                  <td><strong>${item.productName}</strong></td>
-                  <td>${item.variantSku}</td>
-                  <td>${item.quantity}</td>
-                  <td>₹${item.unitPrice}</td>
-                  <td>₹${item.unitPrice * item.quantity}</td>
+                  <td><strong>${escapeHtml(item.productName)}</strong></td>
+                  <td>${escapeHtml(item.variantSku)}</td>
+                  <td>${Number(item.quantity) || 0}</td>
+                  <td>₹${Number(item.unitPrice) || 0}</td>
+                  <td>₹${(Number(item.unitPrice) || 0) * (Number(item.quantity) || 0)}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -468,7 +469,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/wishlist"
               className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-2xl text-xs font-bold transition flex items-center gap-1.5 border border-white/10"
@@ -526,10 +527,16 @@ export default function ProfilePage() {
                 <p className="text-xs text-gray-500 mt-0.5">Manage your personal profile details and verification status</p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1">
-                  <CheckCircle2 size={13} /> Email Verified
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {user.isEmailVerified ? (
+                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1">
+                    <CheckCircle2 size={13} /> Email Verified
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1">
+                    Verification Pending
+                  </span>
+                )}
               </div>
             </div>
 
@@ -619,7 +626,7 @@ export default function ProfilePage() {
                       addr.isDefault ? 'border-[#C97C5D] bg-rose-50/30 shadow-sm' : 'border-gray-200 hover:border-rose-200'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="px-3 py-1 bg-white border border-gray-200 text-gray-800 text-xs font-extrabold rounded-full flex items-center gap-1.5">
                         {addr.label === 'Work' || addr.label === 'Office' ? (
                           <Briefcase className="w-3.5 h-3.5 text-[#C97C5D]" />
@@ -716,7 +723,7 @@ export default function ProfilePage() {
                       {/* Order Summary Line */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-sm font-bold text-gray-800">#{ord.id || ord._id}</span>
                             <span className={`px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                               ord.status === 'delivered' ? 'bg-emerald-100 text-emerald-800' :
@@ -749,7 +756,7 @@ export default function ProfilePage() {
                       <div className="space-y-2">
                         {ord.items?.map((item, idx) => (
                           <div key={idx} className="flex items-center justify-between text-xs py-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-gray-800">{item.productName}</span>
                               <span className="text-gray-400 font-mono">({item.variantSku} × {item.quantity})</span>
                             </div>
@@ -881,7 +888,7 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 {customizations.map((reqItem) => (
                   <div key={reqItem._id} className="p-5 rounded-3xl border border-purple-100 bg-purple-50/30 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-sm text-[#3E2C23]">{reqItem.productName}</span>
                       <span className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
                         reqItem.status === 'in_production' ? 'bg-purple-100 text-purple-800' :
@@ -896,7 +903,7 @@ export default function ProfilePage() {
                       "{reqItem.requestedNotes}"
                     </p>
 
-                    <div className="flex items-center justify-between text-xs pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                       <span className="font-semibold text-gray-600">
                         Classification: <strong className="uppercase text-[#C97C5D]">{reqItem.classification}</strong>
                         {reqItem.classification === 'minor' ? ' (Complimentary)' : ` (+₹${reqItem.extraChargeAmount})`}
@@ -969,7 +976,7 @@ export default function ProfilePage() {
               <div className="space-y-4">
                 {myReviews.map((rev) => (
                   <div key={rev._id} className="p-5 rounded-3xl border border-gray-200 bg-white space-y-3 shadow-sm">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-sm text-gray-800">
                         {rev.productId?.name || 'Handcrafted Product'}
                       </span>
@@ -1221,15 +1228,16 @@ export default function ProfilePage() {
 
       {/* Add/Edit Address Modal */}
       {showAddressModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-rose-100 my-auto">
-            <div className="bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] px-6 py-4 text-white flex items-center justify-between">
-              <h3 className="font-extrabold text-lg flex items-center gap-2">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fadeIn">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto border border-rose-100 my-auto custom-scrollbar">
+            <div className="bg-gradient-to-r from-[#C97C5D] to-[#D8A7B1] px-5 sm:px-6 py-4 text-white flex items-center justify-between sticky top-0 z-10">
+              <h3 className="font-extrabold text-base sm:text-lg flex items-center gap-2">
                 <MapPin className="w-5 h-5" /> {editingAddress ? 'Edit Delivery Address' : 'Add New Delivery Address'}
               </h3>
               <button
                 onClick={() => setShowAddressModal(false)}
-                className="p-1.5 bg-white/20 hover:bg-rose-600 rounded-full transition text-white"
+                aria-label="Close address modal"
+                className="w-10 h-10 bg-white/20 hover:bg-rose-600 rounded-full transition text-white flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1310,7 +1318,7 @@ export default function ProfilePage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">City</label>
                   <input

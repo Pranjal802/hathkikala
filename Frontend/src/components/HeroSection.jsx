@@ -62,42 +62,43 @@ export default function HeroSection() {
   return (
     <section
       id="home"
-      className="bg-gradient-to-br from-[#6B8E7F] via-[#7A9B8C] to-[#8AA89A] py-24 md:py-32 relative overflow-hidden"
+      className="bg-gradient-to-br from-[#6B8E7F] via-[#7A9B8C] to-[#8AA89A] py-12 sm:py-20 md:py-28 relative overflow-hidden"
     >
       {/* Soft Decorative Background */}
-      <div className="absolute top-0 right-0 w-96 h-96 opacity-10">
+      <div className="absolute top-0 right-0 w-72 sm:w-96 h-72 sm:h-96 opacity-10 pointer-events-none">
         <img
           src={purseModel}
-          alt="Background Decoration"
+          alt=""
+          aria-hidden="true"
           className="w-full h-full object-cover rounded-full blur-3xl"
         />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-14 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-14 items-center">
           {/* Left Content */}
           <motion.div
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7 }}
           >
-            <span className="inline-flex items-center gap-2 text-sm tracking-[4px] uppercase text-white/80 mb-5 font-light">
-              <Sparkles size={14} className="text-white/80" /> Handmade Elegance
+            <span className="inline-flex items-center gap-2 text-xs sm:text-sm tracking-[3px] sm:tracking-[4px] uppercase text-white/85 mb-4 font-light">
+              <Sparkles size={14} className="text-white/85 shrink-0" /> Handmade Elegance
             </span>
 
-            <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl text-white leading-tight mb-6">
-              Handcrafted Beauty <br />
+            <h1 className="font-serif text-[clamp(2rem,7vw,4.5rem)] text-white leading-tight mb-5">
+              Handcrafted Beauty <br className="hidden sm:inline" />
               For Your Everyday Style
             </h1>
 
-            <p className="text-lg text-white/90 leading-relaxed max-w-xl mb-8 font-light">
+            <p className="text-base sm:text-lg text-white/90 leading-relaxed max-w-xl mb-7 font-light">
               Explore our beautifully handmade collections including bangles,
               baskets, purses, toys, and unique craft items designed with love,
               creativity, and traditional artistry.
             </p>
 
-            <div className="flex flex-wrap gap-4">
-              <Link to="/products" className="px-8 py-3 bg-white text-[#6B8E7F] rounded-full font-semibold hover:bg-[#F5F1E8] transition-all duration-300 shadow-md inline-block">
+            <div className="flex flex-wrap gap-3 sm:gap-4">
+              <Link to="/products" className="min-h-[46px] px-7 py-3 bg-white text-[#4F6B5C] rounded-full font-semibold hover:bg-[#F5F1E8] transition-all duration-300 shadow-md inline-flex items-center justify-center">
                 Explore Collection
               </Link>
 
@@ -112,27 +113,27 @@ export default function HeroSection() {
                     window.location.href = '/products';
                   }
                 }}
-                className="px-8 py-3 border border-white text-white rounded-full hover:bg-white/10 transition-all duration-300 inline-block cursor-pointer"
+                className="min-h-[46px] px-7 py-3 border border-white text-white rounded-full hover:bg-white/10 transition-all duration-300 inline-flex items-center justify-center cursor-pointer"
               >
                 View Crafts
               </a>
             </div>
 
             {/* Small Stats */}
-            <div className="flex gap-10 mt-12 text-white">
+            <div className="flex flex-wrap gap-6 sm:gap-10 mt-9 sm:mt-12 text-white">
               <div>
-                <h3 className="text-3xl font-semibold">100+</h3>
-                <p className="text-white/80 text-sm">Handmade Products</p>
+                <h2 className="text-2xl sm:text-3xl font-semibold">100+</h2>
+                <p className="text-white/85 text-xs sm:text-sm">Handmade Products</p>
               </div>
 
               <div>
-                <h3 className="text-3xl font-semibold">50+</h3>
-                <p className="text-white/80 text-sm">Happy Customers</p>
+                <h2 className="text-2xl sm:text-3xl font-semibold">50+</h2>
+                <p className="text-white/85 text-xs sm:text-sm">Happy Customers</p>
               </div>
 
               <div>
-                <h3 className="text-3xl font-semibold">100%</h3>
-                <p className="text-white/80 text-sm">Handcrafted</p>
+                <h2 className="text-2xl sm:text-3xl font-semibold">100%</h2>
+                <p className="text-white/85 text-xs sm:text-sm">Handcrafted</p>
               </div>
             </div>
           </motion.div>
@@ -181,18 +182,16 @@ export default function HeroSection() {
                   <button
                     onClick={prev}
                     aria-label="Previous slide"
-                    className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/80 text-[#6B8E7F] shadow-md hover:bg-white transition-all duration-300 hover:scale-105"
+                    className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-white/85 text-[#6B8E7F] shadow-md hover:bg-white transition-all duration-300 hover:scale-105"
                   >
-                    <ChevronLeft size={18} className="sm:hidden" />
-                    <ChevronLeft size={20} className="hidden sm:block" />
+                    <ChevronLeft size={20} />
                   </button>
                   <button
                     onClick={next}
                     aria-label="Next slide"
-                    className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/80 text-[#6B8E7F] shadow-md hover:bg-white transition-all duration-300 hover:scale-105"
+                    className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-white/85 text-[#6B8E7F] shadow-md hover:bg-white transition-all duration-300 hover:scale-105"
                   >
-                    <ChevronRight size={18} className="sm:hidden" />
-                    <ChevronRight size={20} className="hidden sm:block" />
+                    <ChevronRight size={20} />
                   </button>
                 </>
               )}

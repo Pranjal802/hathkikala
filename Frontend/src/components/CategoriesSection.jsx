@@ -53,35 +53,36 @@ export default function CategoriesSection() {
         </motion.div>
 
         {/* Categories Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
           {categories.map((cat, i) => (
-            <motion.div
+            <motion.button
+              type="button"
               key={cat.id}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.05 }}
               onClick={() => handleSelectCategory(cat)}
-              className={`relative bg-gradient-to-br from-[#6B8E7F]/90 to-[#9D6B7F]/90 rounded-3xl p-6 text-white overflow-hidden group cursor-pointer shadow-md hover:shadow-xl transition-all duration-300 border ${
-                selectedCategory === cat.id ? 'ring-4 ring-[#C97C5D] scale-105' : 'hover:-translate-y-1'
+              className={`text-left relative bg-gradient-to-br from-[#6B8E7F]/90 to-[#9D6B7F]/90 rounded-3xl p-5 sm:p-6 text-white overflow-hidden group cursor-pointer shadow-md hover:shadow-xl transition-all duration-300 border ${
+                selectedCategory === cat.id ? 'ring-4 ring-[#C97C5D] scale-[1.02]' : 'hover:-translate-y-1'
               }`}
             >
-              <div className="w-14 h-14 mb-4 bg-white/20 rounded-2xl flex items-center justify-center text-3xl transform group-hover:scale-110 transition-transform duration-300 shadow-sm">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 mb-4 bg-white/20 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl transform group-hover:scale-110 transition-transform duration-300 shadow-sm">
                 {cat.icon || '🧸'}
               </div>
 
-              <span className="inline-block text-[10px] tracking-[2px] uppercase text-white/80 mb-1 font-bold">
+              <span className="inline-block text-[10px] tracking-[2px] uppercase text-white/85 mb-1 font-bold">
                 {cat.slug?.toUpperCase() || 'COLLECTION'}
               </span>
 
-              <h3 className="font-serif text-xl sm:text-2xl font-bold leading-tight mb-2">
+              <h3 className="font-serif text-lg sm:text-2xl font-bold leading-tight mb-2">
                 {cat.name}
               </h3>
 
               <p className="text-white/90 text-xs leading-relaxed font-light line-clamp-2">
                 {cat.description || 'Handcrafted items built with love & precision.'}
               </p>
-            </motion.div>
+            </motion.button>
           ))}
         </div>
       </div>

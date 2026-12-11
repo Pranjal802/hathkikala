@@ -136,7 +136,7 @@ export default function ChatWidget() {
       const errorMsg = {
         id: Date.now() + 1,
         sender: 'bot',
-        text: "We've logged your question! Feel free to contact us directly on WhatsApp.",
+        text: "We couldn't submit your message automatically right now, but you can reach us directly on WhatsApp below.",
         showWhatsAppLink: true,
         waQuery: userQuery,
       };
@@ -152,16 +152,17 @@ export default function ChatWidget() {
       : questions.filter((q) => q.category === selectedCategory);
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex flex-col items-end">
       
       {/* Proactive Nudge Bubble */}
       {showNudge && !isOpen && (
-        <div className="mb-3 bg-white text-[#3E2C23] p-3.5 rounded-2xl shadow-xl border border-rose-200 text-xs font-bold flex items-center gap-2 animate-bounce max-w-xs">
+        <div className="mb-3 bg-white text-[#3E2C23] p-3.5 rounded-2xl shadow-xl border border-rose-200 text-xs font-bold flex items-center gap-2 max-w-[calc(100vw-2rem)] sm:max-w-xs">
           <Sparkles className="w-4 h-4 text-[#C97C5D] shrink-0" />
           <span>Need help with an order or customization? Chat with us! 💬</span>
           <button
             onClick={() => setShowNudge(false)}
-            className="text-gray-400 hover:text-gray-600 ml-1"
+            aria-label="Dismiss chat prompt"
+            className="text-gray-400 hover:text-gray-600 ml-1 p-1.5"
           >
             <X size={14} />
           </button>
@@ -170,7 +171,7 @@ export default function ChatWidget() {
 
       {/* Main Chat Drawer Window */}
       {isOpen && (
-        <div className="mb-4 w-[92vw] sm:w-96 h-[520px] bg-white rounded-3xl shadow-2xl border border-rose-100 flex flex-col overflow-hidden animate-fadeIn">
+        <div className="mb-4 w-[calc(100vw-2rem)] sm:w-96 h-[min(520px,75dvh)] bg-white rounded-3xl shadow-2xl border border-rose-100 flex flex-col overflow-hidden animate-fadeIn">
           
           {/* Header */}
           <div className="bg-gradient-to-r from-[#3E2C23] via-[#5C4033] to-[#C97C5D] p-4 text-white flex items-center justify-between shadow">

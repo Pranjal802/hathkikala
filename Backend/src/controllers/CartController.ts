@@ -44,11 +44,12 @@ export async function addItemToCart(req: Request, res: Response) {
   }
   let variant = product.variants.find((v) => v.sku === variantSku && v.isActive);
   if (!variant && product.variants.length > 0) {
-    variant = product.variants.find((v) => v.isActive) || product.variants[0];
+    variant = product.variants.find((v) => v.isActive);
   }
   if (!variant) {
     throw new AppError('Selected variant is not available', 404);
   }
+  const resolvedSku = variant.sku;
 
   // Soft/UX check for the obvious case (asking for more than exists at all).
   // Final enforcement always happens atomically at order creation time.
@@ -68,7 +69,7 @@ export async function addItemToCart(req: Request, res: Response) {
       items: {
         $elemMatch: {
           productId,
-          variantSku,
+          variantSku: resolvedSku,
           quantity: { $lte: variant.stockQty - quantity },
         },
       },
@@ -91,11 +92,11 @@ export async function addItemToCart(req: Request, res: Response) {
   const added = await Cart.findOneAndUpdate(
     {
       userId,
-      items: { $not: { $elemMatch: { productId, variantSku } } },
+      items: { $not: { $elemMatch: { productId, variantSku: resolvedSku } } },
     },
     {
       $push: {
-        items: { productId: product._id, variantSku, quantity, priceSnapshot: variant.price },
+        items: { productId: product._id, variantSku: resolvedSku, quantity, priceSnapshot: variant.price },
       },
     },
     { new: true }

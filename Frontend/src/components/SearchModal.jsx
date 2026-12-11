@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search, Frown, ShoppingBag } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -7,6 +8,7 @@ import { resolveImageUrl } from '../utils/resolveImageUrl.js';
 export default function SearchModal() {
   const { searchOpen, setSearchOpen, addToCart, products } = useStore();
   const [query, setQuery] = useState('');
+  const navigate = useNavigate();
 
   const results = query.trim().length > 1
     ? products.filter(p =>
@@ -49,9 +51,10 @@ export default function SearchModal() {
                 />
                 <button
                   onClick={() => { setSearchOpen(false); setQuery(''); }}
-                  className="w-8 h-8 rounded-xl bg-[#F5E6DA] flex items-center justify-center text-[#5C4033] hover:bg-[#D8A7B1] hover:text-white transition-all"
+                  aria-label="Close search modal"
+                  className="w-10 h-10 rounded-xl bg-[#F5E6DA] flex items-center justify-center text-[#5C4033] hover:bg-[#D8A7B1] hover:text-white transition-all shrink-0"
                 >
-                  <X size={14} />
+                  <X size={16} />
                 </button>
               </div>
 
@@ -89,20 +92,27 @@ export default function SearchModal() {
                         key={product.id}
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
+                        onClick={() => {
+                          if (product.slug) {
+                            navigate(`/product/${product.slug}`);
+                            setSearchOpen(false);
+                            setQuery('');
+                          }
+                        }}
                         className="flex items-center gap-3 p-3 rounded-2xl hover:bg-[#F5E6DA] transition-all cursor-pointer group"
                       >
                         <div className="w-12 h-12 bg-gradient-to-br from-[#F5E6DA] to-[#FDEEE4] rounded-xl flex items-center justify-center flex-shrink-0 text-xl overflow-hidden">
-                          {product.thumbnail ? <img src={resolveImageUrl(product.thumbnail)} alt="" className="w-full h-full object-cover" /> : product.emoji || '🧸'}
+                          {product.thumbnail ? <img src={resolveImageUrl(product.thumbnail)} alt={product.name} className="w-full h-full object-cover" /> : product.emoji || '🧸'}
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-sans text-sm font-bold text-[#3E2C23] line-clamp-1">{product.name}</p>
                           <p className="font-sans text-xs text-[#5C4033]/50 line-clamp-1">{product.description}</p>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <p className="font-sans text-sm font-extrabold text-[#C97C5D]">₹{product.discountPrice || product.basePrice}</p>
                           <button
-                            onClick={() => { addToCart(product); setSearchOpen(false); setQuery(''); }}
-                            className="font-sans text-xs text-[#9CAF88] hover:text-[#C97C5D] font-bold transition-colors"
+                            onClick={(e) => { e.stopPropagation(); addToCart(product); setSearchOpen(false); setQuery(''); }}
+                            className="font-sans text-xs text-[#6B8E7F] hover:text-[#C97C5D] font-bold transition-colors py-1"
                           >
                             + Add to Cart
                           </button>

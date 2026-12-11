@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../services/api.js';
 
 const StoreContext = createContext(null);
@@ -34,6 +34,20 @@ export function StoreProvider({ children }) {
     setTimeout(() => setNotification(null), 3500);
   }, []);
 
+  const fetchProducts = useCallback(async (params = {}) => {
+    setLoadingProducts(true);
+    try {
+      const res = await api.getProducts(params);
+      if (res?.success) {
+        setProducts(res.data.products);
+      }
+    } catch (err) {
+      console.error('Fetch products error:', err);
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, []);
+
   // 1. Initial Session Check & Site Data Loading
   const initApp = useCallback(async () => {
     try {
@@ -63,21 +77,7 @@ export function StoreProvider({ children }) {
     } catch (err) {
       console.error('App init error:', err);
     }
-  }, []);
-
-  const fetchProducts = async (params = {}) => {
-    setLoadingProducts(true);
-    try {
-      const res = await api.getProducts(params);
-      if (res?.success) {
-        setProducts(res.data.products);
-      }
-    } catch (err) {
-      console.error('Fetch products error:', err);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
+  }, [fetchProducts]);
 
   useEffect(() => {
     initApp();
@@ -122,7 +122,7 @@ export function StoreProvider({ children }) {
     return api.verifyEmail(token);
   };
 
-  const googleLogin = async (idToken) => {
+  const googleLogin = useCallback(async (idToken) => {
     const res = await api.googleLogin(idToken);
     if (res.success && res.data?.user) {
       setUser(res.data.user);
@@ -135,7 +135,7 @@ export function StoreProvider({ children }) {
       }
       return res.data.user;
     }
-  };
+  }, [showNotification]);
 
   const updateProfile = async (profileData) => {
     const res = await api.updateProfile(profileData);
@@ -310,8 +310,8 @@ export function StoreProvider({ children }) {
 
   const isWishlisted = (id) => wishlist.some((i) => (i.id || i._id || i.productId) === id);
 
-  // Fetch Customer Orders
-  const fetchMyOrders = async (shouldOpenModal = false) => {
+  // Fetch Customer Orders (memoized to prevent useEffect fetch loops)
+  const fetchMyOrders = useCallback(async (shouldOpenModal = false) => {
     if (!user) {
       setLoginOpen(true);
       return;
@@ -327,7 +327,7 @@ export function StoreProvider({ children }) {
     } catch (err) {
       showNotification(err.message, 'error');
     }
-  };
+  }, [user, showNotification]);
 
   // Calculations
   const cartSubtotal = cart.reduce((sum, i) => sum + (i.priceSnapshot || 0) * i.quantity, 0);
